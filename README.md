@@ -19,7 +19,7 @@ Pronunția folosește vocea telefonului. Dacă nu se aude italiana: Setări → 
 - **Moduri de învățare** pentru fiecare lecție:
   - **Listă** – cuvânt, pronunție, traducere, buton 🔊
   - **Cartonașe** – întorci cartonașul, marchezi „Știu / Nu știu”
-  - **Test** – 10 întrebări cu 4 variante, în ambele direcții; recordul se salvează pe telefon
+  - **Test** – fără variante de răspuns: vezi cuvântul în română și îl **scrii sau îl spui** în italiană, sau asculți cuvântul și îl scrii (dictare). Aplicația verifică ce ai scris/spus; recordul se salvează pe telefon
   - **Vorbește** 🎤 – aplicația te ascultă prin microfon și îți spune dacă ai pronunțat corect:
     - *Citește cuvântul* – vezi cuvântul italian și îl spui cu voce tare
     - *Spune-l în italiană* – vezi doar traducerea în română și îți amintești singur cuvântul
@@ -52,6 +52,7 @@ Câmpuri pentru fiecare cuvânt (`items`):
 | `ro` | da | traducerea în română |
 | `pron` | nu | pronunția, scrisă cum se citește în română |
 | `note` | nu | observație (ex. forma de feminin) |
+| `alt` | nu | alte răspunsuri acceptate la test (ex. `["fra"]` pentru `tra`) |
 | `color` | nu | o culoare (`#d32f2f`) afișată lângă cuvânt |
 | `symbol` | nu | un simbol scurt afișat lângă cuvânt (ex. `7`) |
 

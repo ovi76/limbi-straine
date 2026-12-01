@@ -63,6 +63,36 @@
             { "word": "cento", "ro": "o sută", "pron": "cén-to", "symbol": "100" },
             { "word": "mille", "ro": "o mie", "pron": "míl-le", "symbol": "1000" }
           ]
+        },
+        {
+          "id": "directii",
+          "name": "Direcții și poziții",
+          "icon": "🧭",
+          "description": "Unde e ceva și încotro mergi. Multe se folosesc cu „a”: accanto a = lângă, davanti a = în fața.",
+          "items": [
+            { "word": "sinistra", "ro": "stânga", "pron": "si-nís-tra", "symbol": "⬅️", "note": "a sinistra = la stânga" },
+            { "word": "destra", "ro": "dreapta", "pron": "dés-tra", "symbol": "➡️", "note": "a destra = la dreapta" },
+            { "word": "dritto", "ro": "drept înainte", "pron": "drít-to", "symbol": "⬆️", "alt": ["diritto", "sempre dritto"], "note": "sempre dritto = tot înainte" },
+            { "word": "avanti", "ro": "înainte", "pron": "a-ván-ti", "symbol": "⏩", "note": "andare avanti = a merge înainte" },
+            { "word": "indietro", "ro": "înapoi", "pron": "in-dié-tro", "symbol": "⏪", "note": "tornare indietro = a te întoarce" },
+            { "word": "davanti", "ro": "în față", "pron": "da-ván-ti", "symbol": "🔜", "note": "davanti alla casa = în fața casei" },
+            { "word": "dietro", "ro": "în spate / în spatele", "pron": "dié-tro", "symbol": "🔙", "note": "dietro la porta = în spatele ușii" },
+            { "word": "sopra", "ro": "deasupra / pe", "pron": "só-pra", "symbol": "⤴️", "note": "sopra il tavolo = pe masă" },
+            { "word": "sotto", "ro": "sub / dedesubt", "pron": "sót-to", "symbol": "⤵️", "note": "sotto il letto = sub pat" },
+            { "word": "accanto", "ro": "lângă", "pron": "ac-cán-to", "symbol": "↔️", "note": "accanto a me = lângă mine" },
+            { "word": "vicino", "ro": "aproape", "pron": "vi-cí-no", "symbol": "📍", "note": "vicino a = aproape de" },
+            { "word": "lontano", "ro": "departe", "pron": "lon-tá-no", "symbol": "🏔️", "note": "lontano da = departe de" },
+            { "word": "dentro", "ro": "înăuntru", "pron": "dén-tro", "symbol": "📥" },
+            { "word": "fuori", "ro": "afară", "pron": "fuó-ri", "symbol": "📤" },
+            { "word": "tra", "ro": "între", "pron": "tra", "symbol": "⏸️", "alt": ["fra"], "note": "se spune și „fra”" },
+            { "word": "di fronte", "ro": "vizavi / în fața (opus)", "pron": "di frón-te", "symbol": "🔄", "note": "di fronte alla banca = vizavi de bancă" },
+            { "word": "su", "ro": "sus", "pron": "su", "symbol": "🔼", "alt": ["in alto"], "note": "se spune și „in alto”" },
+            { "word": "giù", "ro": "jos", "pron": "giu", "symbol": "🔽", "alt": ["in basso"], "note": "se spune și „in basso”" },
+            { "word": "qui", "ro": "aici", "pron": "cui", "symbol": "👇", "alt": ["qua"], "note": "se spune și „qua”" },
+            { "word": "lì", "ro": "acolo", "pron": "li", "symbol": "👉", "alt": ["là"], "note": "se spune și „là”" },
+            { "word": "all'angolo", "ro": "la colț", "pron": "al-lán-go-lo", "symbol": "📐", "alt": ["all angolo", "angolo"] },
+            { "word": "girare", "ro": "a coti / a se întoarce", "pron": "gi-rá-re", "symbol": "↪️", "note": "giri a destra = cotești la dreapta" }
+          ]
         }
       ]
     }

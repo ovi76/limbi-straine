@@ -109,9 +109,10 @@ function levenshtein(a, b) {
 // Acceptă: potrivire exactă, cuvântul în interiorul frazei, cifra (ex. „5” pentru „cinque”)
 // sau o diferență foarte mică (o literă) la cuvintele lungi.
 function matches(heard, item) {
-  const target = normalize(item.word);
   const symbol = item.symbol ? normalize(item.symbol) : null;
-  return heard.some((h) => {
+  return [item.word, ...(item.alt || [])].some((w) => {
+    const target = normalize(w);
+    return heard.some((h) => {
     const n = normalize(h);
     if (!n) return false;
     if (n === target || (symbol && n === symbol)) return true;
@@ -121,6 +122,7 @@ function matches(heard, item) {
     // toleranță mică: ex. „sessanta” și „settanta” diferă prin 2 litere și NU trebuie confundate
     const allowed = target.length >= 6 ? 1 : 0;
     return tokens.some((t) => levenshtein(t, target) <= allowed) || levenshtein(n, target) <= allowed;
+  });
   });
 }
 
@@ -292,25 +294,38 @@ function viewFlashcards(lang, cat, sub) {
 function viewTestChoice(lang, cat, sub) {
   const back = `#/${lang.code}/${cat.id}/${sub.id}`;
   setHeader(`${sub.name} · Test`, back);
+  const lname = esc(lang.name.toLowerCase());
   app.innerHTML = `
-    <p class="subtitle">Cum vrei să te testezi?</p>
+    <p class="subtitle">Fără variante de răspuns: scrii sau spui tu cuvântul, iar aplicația te verifică.</p>
     <div class="stack">
-      <a class="btn primary" href="${back}/test/fwd">${esc(lang.name)} → Română</a>
-      <a class="btn" href="${back}/test/rev">Română → ${esc(lang.name)}</a>
-    </div>`;
+      <a class="btn primary" href="${back}/test/scrie">✍️🎤 Vezi în română → scrie sau spune în ${lname}</a>
+      <a class="btn" href="${back}/test/dictare">👂 Ascultă în ${lname} → scrie ce ai auzit</a>
+    </div>
+    <p class="footer-note">Accentele (à, è, ù…) nu sunt obligatorii când scrii.</p>`;
 }
 
-function viewTest(lang, cat, sub, dir) {
+// Verifică un răspuns scris: 'ok', 'almost' (o literă greșită) sau 'bad'
+function checkTyped(input, item) {
+  const n = normalize(input);
+  if (!n) return 'empty';
+  const targets = [item.word, ...(item.alt || [])].map(normalize);
+  if (targets.some((t) => n === t || ` ${n} `.includes(` ${t} `))) return 'ok';
+  if (targets.some((t) => levenshtein(n, t) <= (t.length >= 5 ? 1 : 0))) return 'almost';
+  return 'bad';
+}
+
+function viewTest(lang, cat, sub, kind) {
   const back = `#/${lang.code}/${cat.id}/${sub.id}`;
   const key = `${lang.code}/${cat.id}/${sub.id}`;
   setHeader(`${sub.name} · Test`, `${back}/test`);
-  const fwd = dir !== 'rev';
-  const ask = (it) => (fwd ? it.word : it.ro);
-  const answer = (it) => (fwd ? it.ro : it.word);
+  const dictation = kind === 'dictare';
+  const canSpeak = !!Recognition && !dictation;
+  const lname = esc(lang.name.toLowerCase());
 
   const questions = shuffle(sub.items).slice(0, Math.min(10, sub.items.length));
   let i = 0;
   let score = 0;
+  const mistakes = [];
 
   function render() {
     if (i >= questions.length) {
@@ -321,49 +336,128 @@ function viewTest(lang, cat, sub, dir) {
         <div class="result">
           <div class="score">${score} / ${questions.length}</div>
           <h2>${msg}</h2>
+          ${mistakes.length ? `
+            <p class="section-title">De repetat</p>
+            <div class="list" style="text-align:left;margin-bottom:16px">
+              ${mistakes.map((it) => `
+                <div class="word-row">
+                  <div class="word-main">
+                    <div class="word">${esc(it.word)}</div>
+                    ${it.pron ? `<div class="pron">[${esc(it.pron)}]</div>` : ''}
+                    <div class="trans">${esc(it.ro)}</div>
+                  </div>
+                  ${speakBtn(it.word, lang.tts)}
+                </div>`).join('')}
+            </div>` : ''}
           <div class="stack">
             <button class="btn primary" id="again">Încă un test</button>
             <a class="btn" href="${back}/cartonase">Exersează cu cartonașe</a>
             <a class="btn" href="${back}">Înapoi la lecție</a>
           </div>
         </div>`;
-      document.getElementById('again').onclick = () => viewTest(lang, cat, sub, dir);
+      document.getElementById('again').onclick = () => viewTest(lang, cat, sub, kind);
       return;
     }
+
     const it = questions[i];
-    const others = shuffle(sub.items.filter((x) => answer(x) !== answer(it))).slice(0, 3);
-    const options = shuffle([it, ...others]);
+    let answered = false;
     app.innerHTML = `
       <div class="counter"><span>Întrebarea ${i + 1} / ${questions.length}</span><span>Corecte: ${score}</span></div>
       <div class="question">
-        <div class="big">${esc(ask(it))}</div>
-        ${fwd ? speakBtn(it.word, lang.tts) : ''}
+        ${dictation ? `
+          <div class="note">Ascultă și scrie cuvântul în ${lname}</div>
+          <button class="speak big-speak" data-speak="${esc(it.word)}" data-lang="${esc(lang.tts)}" aria-label="Ascultă din nou">🔊</button>`
+        : `
+          <div class="note">Cum se spune în ${lname}?</div>
+          <div class="big">${esc(it.ro)}</div>`}
       </div>
-      <div class="stack" id="opts">
-        ${options.map((o, k) => `<button class="btn option" data-k="${k}">${esc(answer(o))}</button>`).join('')}
-      </div>
-      <div style="height:10px"></div>
-      <button class="btn primary" id="next" hidden>Mai departe →</button>`;
+      <form class="answer" id="form" autocomplete="off">
+        <input id="answer" type="text" lang="${esc(lang.tts)}" placeholder="Scrie aici…"
+          autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+        ${canSpeak ? '<button type="button" class="mic small" id="mic" aria-label="Spune răspunsul">🎤</button>' : ''}
+      </form>
+      <div class="mic-label" id="micLabel">${canSpeak ? 'Scrie răspunsul sau apasă 🎤 și spune-l' : 'Scrie răspunsul și apasă Verifică'}</div>
+      <div class="feedback" id="feedback"></div>
+      <div class="row">
+        <button class="btn" id="giveup">Nu știu</button>
+        <button class="btn primary" id="check">Verifică</button>
+        <button class="btn primary" id="next" hidden>Mai departe →</button>
+      </div>`;
 
-    if (fwd) speak(it.word, lang.tts);
-    const btns = [...document.querySelectorAll('.option')];
-    btns.forEach((b) => {
-      b.onclick = () => {
-        const chosen = options[+b.dataset.k];
-        const ok = chosen === it;
-        if (ok) score++;
-        btns.forEach((x) => {
-          x.disabled = true;
-          if (options[+x.dataset.k] === it) x.classList.add('correct');
-        });
-        if (!ok) b.classList.add('wrong');
-        if (!fwd) speak(it.word, lang.tts);
-        const next = document.getElementById('next');
-        next.hidden = false;
-        next.focus();
-        next.onclick = () => { i++; render(); };
+    const input = document.getElementById('answer');
+    const fb = document.getElementById('feedback');
+    const correctInfo = () => `<b>${esc(it.word)}</b>${it.pron ? ` [${esc(it.pron)}]` : ''} = ${esc(it.ro)}`;
+
+    function finish(result, heardText) {
+      if (answered) return;
+      answered = true;
+      input.disabled = true;
+      const shown = heardText != null ? `Am auzit: „${esc(heardText)}”. ` : '';
+      if (result === 'ok') {
+        score++;
+        fb.className = 'feedback ok';
+        const typed = input.value.trim().toLowerCase();
+        const exact = heardText != null || typed === it.word.toLowerCase() || (it.alt || []).some((a) => a.toLowerCase() === typed);
+        fb.innerHTML = `✓ Corect! ${shown}${exact ? '' : `<br>Se scrie: <b>${esc(it.word)}</b>`}${dictation ? `<br>= ${esc(it.ro)}` : ''}`;
+      } else if (result === 'almost') {
+        fb.className = 'feedback almost';
+        fb.innerHTML = `Aproape! ${shown}<br>Corect: ${correctInfo()}`;
+        mistakes.push(it);
+      } else {
+        fb.className = 'feedback bad';
+        fb.innerHTML = `${result === 'giveup' ? '' : '✗ Greșit. '}${shown}<br>Corect: ${correctInfo()}`;
+        mistakes.push(it);
+      }
+      speak(it.word, lang.tts);
+      document.getElementById('check').hidden = true;
+      document.getElementById('giveup').hidden = true;
+      const mic = document.getElementById('mic');
+      if (mic) mic.disabled = true;
+      document.getElementById('micLabel').textContent = '';
+      const next = document.getElementById('next');
+      next.hidden = false;
+      next.focus();
+    }
+
+    function submit() {
+      if (answered) { i++; render(); return; }
+      const r = checkTyped(input.value, it);
+      if (r === 'empty') { input.focus(); return; }
+      finish(r);
+    }
+
+    document.getElementById('form').onsubmit = (e) => { e.preventDefault(); submit(); };
+    document.getElementById('check').onclick = submit;
+    document.getElementById('giveup').onclick = () => finish('giveup');
+    document.getElementById('next').onclick = () => { i++; render(); };
+
+    const mic = document.getElementById('mic');
+    if (mic) {
+      const label = document.getElementById('micLabel');
+      mic.onclick = async () => {
+        if (answered || mic.classList.contains('listening')) return;
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        mic.classList.add('listening');
+        label.textContent = 'Te ascult…';
+        try {
+          const heard = await listen(lang.tts);
+          if (!heard.length) { label.textContent = 'Nu am auzit nimic. Mai încearcă.'; return; }
+          input.value = heard[0];
+          finish(matches(heard, it) ? 'ok' : 'bad', heard[0]);
+        } catch (err) {
+          label.textContent = err === 'not-allowed' || err === 'service-not-allowed'
+            ? 'Microfonul nu e permis. Poți scrie răspunsul.'
+            : err === 'no-speech' ? 'Nu am auzit nimic. Mai încearcă.'
+            : err === 'network' ? 'Vocea are nevoie de internet. Poți scrie răspunsul.'
+            : 'Nu am putut asculta. Mai încearcă sau scrie.';
+        } finally {
+          mic.classList.remove('listening');
+        }
       };
-    });
+    }
+
+    if (dictation) speak(it.word, lang.tts);
+    else input.focus();
   }
   render();
 }
