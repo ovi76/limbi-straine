@@ -20,6 +20,10 @@ Pronunția folosește vocea telefonului. Dacă nu se aude italiana: Setări → 
   - **Listă** – cuvânt, pronunție, traducere, buton 🔊
   - **Cartonașe** – întorci cartonașul, marchezi „Știu / Nu știu”
   - **Test** – 10 întrebări cu 4 variante, în ambele direcții; recordul se salvează pe telefon
+  - **Vorbește** 🎤 – aplicația te ascultă prin microfon și îți spune dacă ai pronunțat corect:
+    - *Citește cuvântul* – vezi cuvântul italian și îl spui cu voce tare
+    - *Spune-l în italiană* – vezi doar traducerea în română și îți amintești singur cuvântul
+    - Merge în Google Chrome, cere voie la microfon prima dată și are nevoie de internet
 
 ## Cum adaugi conținut
 

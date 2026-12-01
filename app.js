@@ -73,6 +73,57 @@ document.addEventListener('click', (e) => {
   if (b) { e.stopPropagation(); speak(b.dataset.speak, b.dataset.lang); }
 });
 
+/* ---------- recunoaștere vocală (te ascultă pe tine) ---------- */
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function listen(lang) {
+  return new Promise((resolve, reject) => {
+    const r = new Recognition();
+    r.lang = lang;
+    r.interimResults = false;
+    r.continuous = false;
+    r.maxAlternatives = 5;
+    let finished = false;
+    r.onresult = (e) => { finished = true; resolve([...e.results[0]].map((a) => a.transcript)); };
+    r.onerror = (e) => { finished = true; reject(e.error); };
+    r.onend = () => { if (!finished) resolve([]); };
+    r.start();
+  });
+}
+
+const normalize = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+function levenshtein(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length][b.length];
+}
+
+// Verifică dacă ce a auzit telefonul se potrivește cu cuvântul așteptat.
+// Acceptă: potrivire exactă, cuvântul în interiorul frazei, cifra (ex. „5” pentru „cinque”)
+// sau o diferență foarte mică (o literă) la cuvintele lungi.
+function matches(heard, item) {
+  const target = normalize(item.word);
+  const symbol = item.symbol ? normalize(item.symbol) : null;
+  return heard.some((h) => {
+    const n = normalize(h);
+    if (!n) return false;
+    if (n === target || (symbol && n === symbol)) return true;
+    const tokens = n.split(' ');
+    if (tokens.includes(target) || (symbol && tokens.includes(symbol))) return true;
+    if (` ${n} `.includes(` ${target} `)) return true;
+    // toleranță mică: ex. „sessanta” și „settanta” diferă prin 2 litere și NU trebuie confundate
+    const allowed = target.length >= 6 ? 1 : 0;
+    return tokens.some((t) => levenshtein(t, target) <= allowed) || levenshtein(n, target) <= allowed;
+  });
+}
+
 /* ---------- bucăți de interfață ---------- */
 function visual(item, cls = '') {
   if (item.color) return `<span class="swatch ${cls}" style="background:${esc(item.color)}"></span>`;
@@ -148,6 +199,7 @@ function viewLesson(lang, cat, sub) {
     <div class="modes">
       <a class="mode-btn" href="${base}/cartonase"><span class="emoji">🃏</span>Cartonașe</a>
       <a class="mode-btn" href="${base}/test"><span class="emoji">✅</span>Test</a>
+      <a class="mode-btn" href="${base}/vorbeste"><span class="emoji">🎤</span>Vorbește</a>
       <button class="mode-btn" id="playAll"><span class="emoji">▶️</span>Ascultă tot</button>
     </div>
     ${sub.description ? `<p class="subtitle">${esc(sub.description)}</p>` : ''}
@@ -316,6 +368,117 @@ function viewTest(lang, cat, sub, dir) {
   render();
 }
 
+function viewSpeakChoice(lang, cat, sub) {
+  const back = `#/${lang.code}/${cat.id}/${sub.id}`;
+  setHeader(`${sub.name} · Vorbește`, back);
+  app.innerHTML = Recognition ? `
+    <p class="subtitle">Aplicația te ascultă și îți spune dacă ai pronunțat corect.</p>
+    <div class="stack">
+      <a class="btn primary" href="${back}/vorbeste/citeste">🗣️ Citește cuvântul cu voce tare</a>
+      <a class="btn" href="${back}/vorbeste/traduce">🧠 Spune-l în ${esc(lang.name.toLowerCase())} (vezi doar româna)</a>
+    </div>
+    <p class="footer-note">Prima dată telefonul îți cere voie să folosească microfonul – apasă „Permite”.<br>Recunoașterea vocală are nevoie de internet.</p>`
+    : `<div class="empty">Acest browser nu poate asculta vocea.<br>Deschide aplicația în <b>Google Chrome</b> pe Android.</div>`;
+}
+
+function viewSpeak(lang, cat, sub, kind) {
+  const back = `#/${lang.code}/${cat.id}/${sub.id}`;
+  const key = `${lang.code}/${cat.id}/${sub.id}/vorbire`;
+  setHeader(`${sub.name} · Vorbește`, `${back}/vorbeste`);
+  if (!Recognition) return viewSpeakChoice(lang, cat, sub);
+  const readMode = kind !== 'traduce';
+  const words = shuffle(sub.items).slice(0, Math.min(10, sub.items.length));
+  let i = 0;
+  let score = 0;
+
+  function render() {
+    if (i >= words.length) {
+      const pct = Math.round((score / words.length) * 100);
+      saveScore(key, pct);
+      app.innerHTML = `
+        <div class="result">
+          <div class="score">${score} / ${words.length}</div>
+          <h2>${pct === 100 ? 'Pronunție perfectă! 🏆' : pct >= 70 ? 'Foarte bine! 💪' : 'Mai exersează puțin 🙂'}</h2>
+          <div class="stack">
+            <button class="btn primary" id="again">Încă o rundă</button>
+            <a class="btn" href="${back}">Înapoi la lecție</a>
+          </div>
+        </div>`;
+      document.getElementById('again').onclick = () => viewSpeak(lang, cat, sub, kind);
+      return;
+    }
+    const it = words[i];
+    let tries = 0;
+    let solved = false;
+    app.innerHTML = `
+      <div class="counter"><span>Cuvântul ${i + 1} / ${words.length}</span><span id="score">Corecte: ${score}</span></div>
+      <div class="question">
+        ${readMode ? `
+          <div class="big">${esc(it.word)}</div>
+          ${it.pron ? `<div class="pron">[${esc(it.pron)}]</div>` : ''}
+          <div class="trans">${esc(it.ro)}</div>
+          ${speakBtn(it.word, lang.tts)}`
+        : `
+          <div class="note">Cum se spune în ${esc(lang.name.toLowerCase())}?</div>
+          <div class="big">${esc(it.ro)}</div>`}
+      </div>
+      <button class="mic" id="mic" aria-label="Vorbește">🎤</button>
+      <div class="mic-label" id="micLabel">Apasă și spune cuvântul</div>
+      <div class="feedback" id="feedback"></div>
+      <div class="row">
+        <button class="btn" id="skip">Sari peste</button>
+        <button class="btn primary" id="next" hidden>Mai departe →</button>
+      </div>`;
+
+    const mic = document.getElementById('mic');
+    const label = document.getElementById('micLabel');
+    const fb = document.getElementById('feedback');
+    const next = () => { i++; render(); };
+    document.getElementById('skip').onclick = next;
+    document.getElementById('next').onclick = next;
+
+    mic.onclick = async () => {
+      if (mic.classList.contains('listening')) return;
+      if ('speechSynthesis' in window) speechSynthesis.cancel();
+      mic.classList.add('listening');
+      label.textContent = 'Te ascult…';
+      fb.className = 'feedback';
+      fb.innerHTML = '';
+      try {
+        const heard = await listen(lang.tts);
+        tries++;
+        if (!heard.length) {
+          fb.innerHTML = 'Nu am auzit nimic. Mai încearcă, puțin mai tare.';
+        } else if (matches(heard, it)) {
+          if (!solved && tries === 1) score++;
+          solved = true;
+          document.getElementById('score').textContent = `Corecte: ${score}`;
+          fb.className = 'feedback ok';
+          fb.innerHTML = `✓ Corect! Am auzit: „${esc(heard[0])}”${tries > 1 ? '<br><small>(punctul se dă doar din prima încercare)</small>' : ''}`;
+          document.getElementById('next').hidden = false;
+          document.getElementById('skip').hidden = true;
+        } else {
+          fb.className = 'feedback bad';
+          fb.innerHTML = `✗ Am auzit: „${esc(heard[0])}”.<br>Corect este <b>${esc(it.word)}</b>${it.pron ? ` [${esc(it.pron)}]` : ''}. Ascultă și mai încearcă.`;
+          speak(it.word, lang.tts);
+        }
+      } catch (err) {
+        fb.className = 'feedback bad';
+        fb.innerHTML = err === 'not-allowed' || err === 'service-not-allowed'
+          ? 'Aplicația nu are voie să folosească microfonul. Permite accesul din setările browserului.'
+          : err === 'no-speech' ? 'Nu am auzit nimic. Mai încearcă.'
+          : err === 'network' ? 'Recunoașterea vocală are nevoie de internet.'
+          : `Nu am putut asculta (${esc(err)}). Mai încearcă.`;
+      } finally {
+        mic.classList.remove('listening');
+        label.textContent = solved ? 'Poți repeta, sau mergi mai departe' : 'Apasă și spune cuvântul';
+      }
+    };
+    if (readMode) speak(it.word, lang.tts);
+  }
+  render();
+}
+
 function viewError(msg) {
   setHeader('Limbi Străine', '#/');
   app.innerHTML = `<div class="empty">${esc(msg)}</div>`;
@@ -337,6 +500,7 @@ async function router() {
     if (!sub) return viewError('Lecția nu a fost găsită.');
     if (mode === 'cartonase') return viewFlashcards(lang, cat, sub);
     if (mode === 'test') return dir ? viewTest(lang, cat, sub, dir) : viewTestChoice(lang, cat, sub);
+    if (mode === 'vorbeste') return dir ? viewSpeak(lang, cat, sub, dir) : viewSpeakChoice(lang, cat, sub);
     return viewLesson(lang, cat, sub);
   } catch (err) {
     console.error(err);
