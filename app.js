@@ -1,0 +1,354 @@
+'use strict';
+
+/* =========================================================================
+   Limbi Străine — aplicație simplă pentru începători.
+   Tot conținutul (limbi, categorii, subcategorii, cuvinte) stă în data/*.json.
+   Codul de mai jos doar afișează ce găsește acolo, așa că o limbă nouă
+   (ex. sârbă) se adaugă fără să modifici nimic aici.
+   Rute (hash): #/                       -> alegerea limbii
+                #/it                     -> categorii
+                #/it/vocabular           -> subcategorii
+                #/it/vocabular/culori    -> cuvintele + moduri
+                #/it/vocabular/culori/cartonase | test | test/fwd | test/rev
+   ========================================================================= */
+
+const app = document.getElementById('app');
+const titleEl = document.getElementById('title');
+const backBtn = document.getElementById('back');
+
+const cache = { languages: null, lang: {} };
+
+/* ---------- utilitare ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const go = (hash) => { location.hash = hash; };
+
+async function getJSON(url) {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(url + ': ' + res.status);
+  return res.json();
+}
+async function getLanguages() {
+  if (!cache.languages) cache.languages = await getJSON('data/languages.json');
+  return cache.languages;
+}
+async function getLang(code) {
+  if (!cache.lang[code]) {
+    const meta = (await getLanguages()).find((l) => l.code === code);
+    if (!meta) return null;
+    cache.lang[code] = { ...meta, ...(await getJSON(meta.file)) };
+  }
+  return cache.lang[code];
+}
+
+/* ---------- progres (salvat pe telefon) ---------- */
+const PROGRESS_KEY = 'limbi-progres';
+function loadProgress() { try { return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {}; } catch { return {}; } }
+function saveScore(key, pct) {
+  const p = loadProgress();
+  const prev = p[key] || { best: 0, tries: 0 };
+  p[key] = { best: Math.max(prev.best, pct), tries: prev.tries + 1, last: pct };
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* ignorăm */ }
+}
+
+/* ---------- pronunție (vocea telefonului) ---------- */
+let voices = [];
+function refreshVoices() { if ('speechSynthesis' in window) voices = speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window) { refreshVoices(); speechSynthesis.onvoiceschanged = refreshVoices; }
+function speak(text, lang) {
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  const base = lang.slice(0, 2).toLowerCase();
+  const voice = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase())
+    || voices.find((v) => v.lang.toLowerCase().startsWith(base));
+  if (voice) u.voice = voice;
+  u.rate = 0.85;
+  speechSynthesis.speak(u);
+}
+// Un singur ascultător pentru toate butoanele 🔊
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-speak]');
+  if (b) { e.stopPropagation(); speak(b.dataset.speak, b.dataset.lang); }
+});
+
+/* ---------- bucăți de interfață ---------- */
+function visual(item, cls = '') {
+  if (item.color) return `<span class="swatch ${cls}" style="background:${esc(item.color)}"></span>`;
+  if (item.symbol) return `<span class="badge ${cls}">${esc(item.symbol)}</span>`;
+  return '';
+}
+const speakBtn = (word, lang) => `<button class="speak" data-speak="${esc(word)}" data-lang="${esc(lang)}" aria-label="Ascultă">🔊</button>`;
+
+function setHeader(title, backHash) {
+  titleEl.textContent = title;
+  document.title = title === 'Limbi Străine' ? title : `${title} · Limbi Străine`;
+  backBtn.hidden = !backHash;
+  backBtn.onclick = () => go(backHash);
+}
+
+/* ---------- ecrane ---------- */
+async function viewHome() {
+  const langs = await getLanguages();
+  setHeader('Limbi Străine', null);
+  app.innerHTML = `
+    <p class="subtitle">Alege limba pe care vrei să o înveți.</p>
+    <div class="grid">
+      ${langs.map((l) => `
+        <a class="tile" href="#/${esc(l.code)}">
+          <span class="emoji">${esc(l.flag)}</span>
+          <span class="name">${esc(l.name)}</span>
+          <span class="meta">${esc(l.level || 'Începători')}</span>
+        </a>`).join('')}
+    </div>
+    <p class="footer-note">Progresul se salvează pe acest telefon.</p>`;
+}
+
+async function viewCategories(lang) {
+  setHeader(`${lang.flag} ${lang.name}`, '#/');
+  app.innerHTML = `
+    <p class="subtitle">Alege o categorie.</p>
+    <div class="grid">
+      ${lang.categories.map((c) => {
+        const n = (c.subcategories || []).length;
+        return `
+        <a class="tile ${n ? '' : 'disabled'}" href="#/${lang.code}/${esc(c.id)}">
+          <span class="emoji">${esc(c.icon || '📘')}</span>
+          <span class="name">${esc(c.name)}</span>
+          <span class="meta">${n ? `${n} ${n === 1 ? 'lecție' : 'lecții'}` : 'în curând'}</span>
+        </a>`;
+      }).join('')}
+    </div>`;
+}
+
+async function viewSubcategories(lang, cat) {
+  setHeader(cat.name, `#/${lang.code}`);
+  const progress = loadProgress();
+  app.innerHTML = `
+    <p class="subtitle">${esc(cat.description || 'Alege o lecție.')}</p>
+    <div class="grid">
+      ${cat.subcategories.map((s) => {
+        const p = progress[`${lang.code}/${cat.id}/${s.id}`];
+        return `
+        <a class="tile" href="#/${lang.code}/${esc(cat.id)}/${esc(s.id)}">
+          <span class="emoji">${esc(s.icon || '📝')}</span>
+          <span class="name">${esc(s.name)}</span>
+          <span class="meta">${s.items.length} cuvinte${p ? ` · record ${p.best}%` : ''}</span>
+          <span class="bar"><span style="width:${p ? p.best : 0}%"></span></span>
+        </a>`;
+      }).join('')}
+    </div>`;
+}
+
+function viewLesson(lang, cat, sub) {
+  const base = `#/${lang.code}/${cat.id}/${sub.id}`;
+  setHeader(sub.name, `#/${lang.code}/${cat.id}`);
+  app.innerHTML = `
+    <div class="modes">
+      <a class="mode-btn" href="${base}/cartonase"><span class="emoji">🃏</span>Cartonașe</a>
+      <a class="mode-btn" href="${base}/test"><span class="emoji">✅</span>Test</a>
+      <button class="mode-btn" id="playAll"><span class="emoji">▶️</span>Ascultă tot</button>
+    </div>
+    ${sub.description ? `<p class="subtitle">${esc(sub.description)}</p>` : ''}
+    <div class="list">
+      ${sub.items.map((it) => `
+        <div class="word-row">
+          ${visual(it)}
+          <div class="word-main">
+            <div class="word">${esc(it.word)}</div>
+            ${it.pron ? `<div class="pron">[${esc(it.pron)}]</div>` : ''}
+            <div class="trans">${esc(it.ro)}</div>
+            ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
+          </div>
+          ${speakBtn(it.word, lang.tts)}
+        </div>`).join('')}
+    </div>`;
+
+  document.getElementById('playAll').onclick = () => {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    sub.items.forEach((it) => {
+      const u = new SpeechSynthesisUtterance(it.word);
+      u.lang = lang.tts; u.rate = 0.85;
+      const v = voices.find((x) => x.lang.toLowerCase().startsWith(lang.tts.slice(0, 2).toLowerCase()));
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    });
+  };
+}
+
+function viewFlashcards(lang, cat, sub) {
+  const back = `#/${lang.code}/${cat.id}/${sub.id}`;
+  setHeader(`${sub.name} · Cartonașe`, back);
+  let queue = shuffle(sub.items);
+  let known = 0;
+  const total = queue.length;
+
+  function render() {
+    if (!queue.length) {
+      app.innerHTML = `
+        <div class="result">
+          <div class="score">🎉</div>
+          <h2>Bravo! Ai trecut prin toate cele ${total} cuvinte.</h2>
+          <div class="stack">
+            <button class="btn primary" id="again">Încă o dată</button>
+            <a class="btn" href="${back}/test">Fă testul</a>
+            <a class="btn" href="${back}">Înapoi la lecție</a>
+          </div>
+        </div>`;
+      document.getElementById('again').onclick = () => { queue = shuffle(sub.items); known = 0; render(); };
+      return;
+    }
+    const it = queue[0];
+    app.innerHTML = `
+      <div class="counter"><span>Știute: ${known} / ${total}</span><span>Rămase: ${queue.length}</span></div>
+      <div class="flashcard" id="card">
+        <div class="inner">
+          <div class="face front">
+            <div class="big">${esc(it.word)}</div>
+            ${speakBtn(it.word, lang.tts)}
+            <div class="hint">Atinge cartonașul ca să vezi traducerea</div>
+          </div>
+          <div class="face back">
+            ${visual(it)}
+            <div class="big">${esc(it.ro)}</div>
+            <div class="word">${esc(it.word)}</div>
+            ${it.pron ? `<div class="pron">[${esc(it.pron)}]</div>` : ''}
+            ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn bad" id="no">✗ Nu știu</button>
+        <button class="btn good" id="yes">✓ Știu</button>
+      </div>`;
+    const card = document.getElementById('card');
+    card.onclick = () => card.classList.toggle('flipped');
+    document.getElementById('yes').onclick = () => { queue.shift(); known++; render(); };
+    document.getElementById('no').onclick = () => {
+      // îl punem înapoi, ceva mai încolo, ca să-l mai vezi o dată
+      const item = queue.shift();
+      queue.splice(Math.min(queue.length, 3), 0, item);
+      render();
+    };
+    speak(it.word, lang.tts);
+  }
+  render();
+}
+
+function viewTestChoice(lang, cat, sub) {
+  const back = `#/${lang.code}/${cat.id}/${sub.id}`;
+  setHeader(`${sub.name} · Test`, back);
+  app.innerHTML = `
+    <p class="subtitle">Cum vrei să te testezi?</p>
+    <div class="stack">
+      <a class="btn primary" href="${back}/test/fwd">${esc(lang.name)} → Română</a>
+      <a class="btn" href="${back}/test/rev">Română → ${esc(lang.name)}</a>
+    </div>`;
+}
+
+function viewTest(lang, cat, sub, dir) {
+  const back = `#/${lang.code}/${cat.id}/${sub.id}`;
+  const key = `${lang.code}/${cat.id}/${sub.id}`;
+  setHeader(`${sub.name} · Test`, `${back}/test`);
+  const fwd = dir !== 'rev';
+  const ask = (it) => (fwd ? it.word : it.ro);
+  const answer = (it) => (fwd ? it.ro : it.word);
+
+  const questions = shuffle(sub.items).slice(0, Math.min(10, sub.items.length));
+  let i = 0;
+  let score = 0;
+
+  function render() {
+    if (i >= questions.length) {
+      const pct = Math.round((score / questions.length) * 100);
+      saveScore(key, pct);
+      const msg = pct === 100 ? 'Perfect! 🏆' : pct >= 70 ? 'Foarte bine! 💪' : 'Mai exersează puțin 🙂';
+      app.innerHTML = `
+        <div class="result">
+          <div class="score">${score} / ${questions.length}</div>
+          <h2>${msg}</h2>
+          <div class="stack">
+            <button class="btn primary" id="again">Încă un test</button>
+            <a class="btn" href="${back}/cartonase">Exersează cu cartonașe</a>
+            <a class="btn" href="${back}">Înapoi la lecție</a>
+          </div>
+        </div>`;
+      document.getElementById('again').onclick = () => viewTest(lang, cat, sub, dir);
+      return;
+    }
+    const it = questions[i];
+    const others = shuffle(sub.items.filter((x) => answer(x) !== answer(it))).slice(0, 3);
+    const options = shuffle([it, ...others]);
+    app.innerHTML = `
+      <div class="counter"><span>Întrebarea ${i + 1} / ${questions.length}</span><span>Corecte: ${score}</span></div>
+      <div class="question">
+        <div class="big">${esc(ask(it))}</div>
+        ${fwd ? speakBtn(it.word, lang.tts) : ''}
+      </div>
+      <div class="stack" id="opts">
+        ${options.map((o, k) => `<button class="btn option" data-k="${k}">${esc(answer(o))}</button>`).join('')}
+      </div>
+      <div style="height:10px"></div>
+      <button class="btn primary" id="next" hidden>Mai departe →</button>`;
+
+    if (fwd) speak(it.word, lang.tts);
+    const btns = [...document.querySelectorAll('.option')];
+    btns.forEach((b) => {
+      b.onclick = () => {
+        const chosen = options[+b.dataset.k];
+        const ok = chosen === it;
+        if (ok) score++;
+        btns.forEach((x) => {
+          x.disabled = true;
+          if (options[+x.dataset.k] === it) x.classList.add('correct');
+        });
+        if (!ok) b.classList.add('wrong');
+        if (!fwd) speak(it.word, lang.tts);
+        const next = document.getElementById('next');
+        next.hidden = false;
+        next.focus();
+        next.onclick = () => { i++; render(); };
+      };
+    });
+  }
+  render();
+}
+
+function viewError(msg) {
+  setHeader('Limbi Străine', '#/');
+  app.innerHTML = `<div class="empty">${esc(msg)}</div>`;
+}
+
+/* ---------- router ---------- */
+async function router() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const [code, catId, subId, mode, dir] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  try {
+    if (!code) return await viewHome();
+    const lang = await getLang(code);
+    if (!lang) return viewError('Limba nu a fost găsită.');
+    if (!catId) return await viewCategories(lang);
+    const cat = lang.categories.find((c) => c.id === catId);
+    if (!cat) return viewError('Categoria nu a fost găsită.');
+    if (!subId) return await viewSubcategories(lang, cat);
+    const sub = (cat.subcategories || []).find((s) => s.id === subId);
+    if (!sub) return viewError('Lecția nu a fost găsită.');
+    if (mode === 'cartonase') return viewFlashcards(lang, cat, sub);
+    if (mode === 'test') return dir ? viewTest(lang, cat, sub, dir) : viewTestChoice(lang, cat, sub);
+    return viewLesson(lang, cat, sub);
+  } catch (err) {
+    console.error(err);
+    viewError('Nu am putut încărca datele. Verifică conexiunea la internet și încearcă din nou.');
+  } finally {
+    window.scrollTo(0, 0);
+  }
+}
+
+window.addEventListener('hashchange', router);
+router();
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

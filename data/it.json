@@ -1,0 +1,70 @@
+{
+  "categories": [
+    {
+      "id": "vocabular",
+      "name": "Vocabular",
+      "icon": "📚",
+      "description": "Cuvinte de bază, grupate pe teme.",
+      "subcategories": [
+        {
+          "id": "culori",
+          "name": "Culori",
+          "icon": "🎨",
+          "description": "Culorile de bază. Majoritatea se acordă: rosso → rossa (feminin).",
+          "items": [
+            { "word": "rosso", "ro": "roșu", "pron": "rós-so", "color": "#d32f2f", "note": "f. rossa" },
+            { "word": "blu", "ro": "albastru (închis)", "pron": "blu", "color": "#1a3fa3", "note": "invariabil" },
+            { "word": "azzurro", "ro": "albastru deschis / bleu", "pron": "ad-dzúr-ro", "color": "#42a5f5", "note": "f. azzurra" },
+            { "word": "verde", "ro": "verde", "pron": "vér-de", "color": "#2e7d32" },
+            { "word": "giallo", "ro": "galben", "pron": "geál-lo", "color": "#fbc02d", "note": "f. gialla" },
+            { "word": "arancione", "ro": "portocaliu", "pron": "a-ran-ció-ne", "color": "#f57c00" },
+            { "word": "viola", "ro": "mov", "pron": "vi-ó-la", "color": "#7b1fa2", "note": "invariabil" },
+            { "word": "rosa", "ro": "roz", "pron": "ró-za", "color": "#f48fb1", "note": "invariabil" },
+            { "word": "marrone", "ro": "maro", "pron": "mar-ró-ne", "color": "#6d4c41" },
+            { "word": "nero", "ro": "negru", "pron": "né-ro", "color": "#111111", "note": "f. nera" },
+            { "word": "bianco", "ro": "alb", "pron": "bián-co", "color": "#ffffff", "note": "f. bianca" },
+            { "word": "grigio", "ro": "gri", "pron": "grí-gio", "color": "#9e9e9e", "note": "f. grigia" }
+          ]
+        },
+        {
+          "id": "numere",
+          "name": "Numere",
+          "icon": "🔢",
+          "description": "Numerele de la 0 la 20, zecile și 100, 1000.",
+          "items": [
+            { "word": "zero", "ro": "zero", "pron": "dzé-ro", "symbol": "0" },
+            { "word": "uno", "ro": "unu", "pron": "ú-no", "symbol": "1" },
+            { "word": "due", "ro": "doi", "pron": "dú-e", "symbol": "2" },
+            { "word": "tre", "ro": "trei", "pron": "tre", "symbol": "3" },
+            { "word": "quattro", "ro": "patru", "pron": "cuát-tro", "symbol": "4" },
+            { "word": "cinque", "ro": "cinci", "pron": "cín-cue", "symbol": "5" },
+            { "word": "sei", "ro": "șase", "pron": "séi", "symbol": "6" },
+            { "word": "sette", "ro": "șapte", "pron": "sét-te", "symbol": "7" },
+            { "word": "otto", "ro": "opt", "pron": "ót-to", "symbol": "8" },
+            { "word": "nove", "ro": "nouă", "pron": "nó-ve", "symbol": "9" },
+            { "word": "dieci", "ro": "zece", "pron": "dié-ci", "symbol": "10" },
+            { "word": "undici", "ro": "unsprezece", "pron": "ún-di-ci", "symbol": "11" },
+            { "word": "dodici", "ro": "doisprezece", "pron": "dó-di-ci", "symbol": "12" },
+            { "word": "tredici", "ro": "treisprezece", "pron": "tré-di-ci", "symbol": "13" },
+            { "word": "quattordici", "ro": "paisprezece", "pron": "cuat-tór-di-ci", "symbol": "14" },
+            { "word": "quindici", "ro": "cincisprezece", "pron": "cuín-di-ci", "symbol": "15" },
+            { "word": "sedici", "ro": "șaisprezece", "pron": "sé-di-ci", "symbol": "16" },
+            { "word": "diciassette", "ro": "șaptesprezece", "pron": "di-cias-sét-te", "symbol": "17" },
+            { "word": "diciotto", "ro": "optsprezece", "pron": "di-ciót-to", "symbol": "18" },
+            { "word": "diciannove", "ro": "nouăsprezece", "pron": "di-cian-nó-ve", "symbol": "19" },
+            { "word": "venti", "ro": "douăzeci", "pron": "vén-ti", "symbol": "20" },
+            { "word": "trenta", "ro": "treizeci", "pron": "trén-ta", "symbol": "30" },
+            { "word": "quaranta", "ro": "patruzeci", "pron": "cua-rán-ta", "symbol": "40" },
+            { "word": "cinquanta", "ro": "cincizeci", "pron": "cin-cuán-ta", "symbol": "50" },
+            { "word": "sessanta", "ro": "șaizeci", "pron": "ses-sán-ta", "symbol": "60" },
+            { "word": "settanta", "ro": "șaptezeci", "pron": "set-tán-ta", "symbol": "70" },
+            { "word": "ottanta", "ro": "optzeci", "pron": "ot-tán-ta", "symbol": "80" },
+            { "word": "novanta", "ro": "nouăzeci", "pron": "no-ván-ta", "symbol": "90" },
+            { "word": "cento", "ro": "o sută", "pron": "cén-to", "symbol": "100" },
+            { "word": "mille", "ro": "o mie", "pron": "míl-le", "symbol": "1000" }
+          ]
+        }
+      ]
+    }
+  ]
+}

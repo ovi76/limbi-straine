@@ -1,0 +1,73 @@
+# Limbi Străine 🇮🇹
+
+Aplicație simplă pentru învățat limbi străine, nivel începător. Merge pe Android ca o aplicație normală (iconiță pe ecran, ecran complet, funcționează și offline).
+
+## Instalare pe Android
+
+1. Deschide în **Chrome** pe telefon adresa aplicației (GitHub Pages, vezi mai jos).
+2. Meniul **⋮** → **Instalează aplicația** (sau **Adaugă pe ecranul de pornire**).
+3. Gata — apare iconița „Limbi” pe telefon.
+
+Pronunția folosește vocea telefonului. Dacă nu se aude italiana: Setări → Sistem → Limbi → Text-to-speech → Google → instalează datele vocale pentru italiană.
+
+## Ce conține
+
+- **Limbi:** italiană (urmează sârba)
+- **Categorii:** Vocabular
+  - Culori
+  - Numere
+- **Moduri de învățare** pentru fiecare lecție:
+  - **Listă** – cuvânt, pronunție, traducere, buton 🔊
+  - **Cartonașe** – întorci cartonașul, marchezi „Știu / Nu știu”
+  - **Test** – 10 întrebări cu 4 variante, în ambele direcții; recordul se salvează pe telefon
+
+## Cum adaugi conținut
+
+Tot conținutul stă în folderul `data/`. Nu trebuie modificat codul.
+
+### O lecție nouă (subcategorie)
+În `data/it.json`, în `subcategories` din categoria dorită, adaugi:
+
+```json
+{
+  "id": "familie",
+  "name": "Familie",
+  "icon": "👨‍👩‍👧",
+  "description": "Membrii familiei.",
+  "items": [
+    { "word": "madre", "ro": "mamă", "pron": "má-dre" }
+  ]
+}
+```
+
+Câmpuri pentru fiecare cuvânt (`items`):
+
+| câmp | obligatoriu | ce e |
+|---|---|---|
+| `word` | da | cuvântul în limba străină |
+| `ro` | da | traducerea în română |
+| `pron` | nu | pronunția, scrisă cum se citește în română |
+| `note` | nu | observație (ex. forma de feminin) |
+| `color` | nu | o culoare (`#d32f2f`) afișată lângă cuvânt |
+| `symbol` | nu | un simbol scurt afișat lângă cuvânt (ex. `7`) |
+
+### O categorie nouă (ex. Verbe, Pronume, Propoziții)
+În `data/it.json`, în `categories`:
+
+```json
+{ "id": "verbe", "name": "Verbe", "icon": "🏃", "subcategories": [] }
+```
+
+O categorie fără lecții apare ca „în curând”.
+
+### O limbă nouă (ex. sârbă)
+1. Copiezi `data/it.json` în `data/sr.json` și traduci cuvintele.
+2. Adaugi limba în `data/languages.json`:
+
+```json
+{ "code": "sr", "name": "Sârbă", "flag": "🇷🇸", "tts": "sr-RS", "level": "Începători", "file": "data/sr.json" }
+```
+
+## Tehnic
+
+Aplicație web (PWA) fără dependențe: `index.html`, `styles.css`, `app.js`, `sw.js` (offline), `manifest.json` (instalare). Publicată prin GitHub Pages.

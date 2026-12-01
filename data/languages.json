@@ -1,0 +1,10 @@
+[
+  {
+    "code": "it",
+    "name": "Italiană",
+    "flag": "🇮🇹",
+    "tts": "it-IT",
+    "level": "Începători",
+    "file": "data/it.json"
+  }
+]
