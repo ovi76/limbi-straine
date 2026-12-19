@@ -10,6 +10,7 @@
                 #/it/vocabular           -> subcategorii
                 #/it/vocabular/culori    -> cuvintele + moduri
                 #/it/vocabular/culori/cartonase | test | test/fwd | test/rev
+                #/it/apel[/<tema>/<nivel>] -> apel video (call.js)
    ========================================================================= */
 
 const app = document.getElementById('app');
@@ -161,7 +162,12 @@ async function viewHome() {
 async function viewCategories(lang) {
   setHeader(`${lang.flag} ${lang.name}`, '#/');
   app.innerHTML = `
-    <p class="subtitle">Alege o categorie.</p>
+    ${lang.call ? `
+      <a class="call-banner" href="#/${lang.code}/apel">
+        <span class="call-banner-icon">📹</span>
+        <span><b>Apel video cu Giulia</b><br><small>Vorbești cu ea ca la telefon · 3 niveluri · ajutor în română</small></span>
+      </a>` : ''}
+    <p class="subtitle">Sau alege o categorie.</p>
     <div class="grid">
       ${lang.categories.map((c) => {
         const n = (c.subcategories || []).length;
@@ -232,63 +238,120 @@ function viewLesson(lang, cat, sub) {
   };
 }
 
+const CARDS_HELP_KEY = 'limbi-cartonase-ajutor-vazut';
+const CARDS_DIR_KEY = 'limbi-cartonase-directie';
+
 function viewFlashcards(lang, cat, sub) {
   const back = `#/${lang.code}/${cat.id}/${sub.id}`;
   setHeader(`${sub.name} · Cartonașe`, back);
+  const lname = lang.name.toLowerCase();
+  let fromRo = localStorage.getItem(CARDS_DIR_KEY) === 'ro';
   let queue = shuffle(sub.items);
   let known = 0;
+  let again = 0;
   const total = queue.length;
+
+  // Prima dată arătăm pe scurt cum se joacă
+  function intro() {
+    app.innerHTML = `
+      <div class="howto">
+        <h2>🃏 Cum merg cartonașele</h2>
+        <ol>
+          <li>Vezi un cuvânt (și îl auzi). <b>Gândește-te</b> ce înseamnă.</li>
+          <li>Apasă <b>„Arată răspunsul”</b>.</li>
+          <li>Spune sincer: <b>l-ai știut?</b><br>
+            <span class="good-txt">✓ L-am știut</span> → cartonașul iese din teanc.<br>
+            <span class="bad-txt">✗ Nu l-am știut</span> → îl mai vezi o dată, puțin mai târziu.</li>
+        </ol>
+        <p class="note">Nu primești note, e doar pentru tine. Se termină când ai „știut” toate cuvintele.</p>
+      </div>
+      <p class="section-title">Ce vrei să vezi pe cartonaș?</p>
+      <div class="stack">
+        <button class="btn ${fromRo ? '' : 'primary'}" data-dir="it">${esc(lang.flag)} Cuvântul în ${esc(lname)} → ghicesc ce înseamnă</button>
+        <button class="btn ${fromRo ? 'primary' : ''}" data-dir="ro">🇷🇴 Cuvântul în română → îmi amintesc cum e în ${esc(lname)}</button>
+      </div>`;
+    app.querySelectorAll('[data-dir]').forEach((b) => {
+      b.onclick = () => {
+        fromRo = b.dataset.dir === 'ro';
+        localStorage.setItem(CARDS_DIR_KEY, fromRo ? 'ro' : 'it');
+        localStorage.setItem(CARDS_HELP_KEY, '1');
+        render();
+      };
+    });
+  }
 
   function render() {
     if (!queue.length) {
       app.innerHTML = `
         <div class="result">
           <div class="score">🎉</div>
-          <h2>Bravo! Ai trecut prin toate cele ${total} cuvinte.</h2>
+          <h2>Gata! Ai știut toate cele ${total} cuvinte.</h2>
+          <p>${again ? `Ai avut nevoie de ${again} ${again === 1 ? 'repetare' : 'repetări'} pe drum — e normal.` : 'Fără nicio greșeală! 🏆'}</p>
           <div class="stack">
             <button class="btn primary" id="again">Încă o dată</button>
             <a class="btn" href="${back}/test">Fă testul</a>
             <a class="btn" href="${back}">Înapoi la lecție</a>
           </div>
         </div>`;
-      document.getElementById('again').onclick = () => { queue = shuffle(sub.items); known = 0; render(); };
+      document.getElementById('again').onclick = () => { queue = shuffle(sub.items); known = 0; again = 0; render(); };
       return;
     }
     const it = queue[0];
+    const front = fromRo
+      ? `<div class="note">Cum se spune în ${esc(lname)}?</div>
+         ${visual(it)}
+         <div class="big">${esc(it.ro)}</div>`
+      : `<div class="note">Ce înseamnă?</div>
+         <div class="big">${esc(it.word)}</div>
+         ${speakBtn(it.word, lang.tts)}`;
     app.innerHTML = `
-      <div class="counter"><span>Știute: ${known} / ${total}</span><span>Rămase: ${queue.length}</span></div>
+      <div class="counter"><span>✓ Știute: ${known} / ${total}</span><span><button class="link-btn" id="how">❔ Cum merge</button></span></div>
+      <div class="bar" style="margin-bottom:12px"><span style="width:${Math.round((known / total) * 100)}%"></span></div>
       <div class="flashcard" id="card">
         <div class="inner">
-          <div class="face front">
-            <div class="big">${esc(it.word)}</div>
-            ${speakBtn(it.word, lang.tts)}
-            <div class="hint">Atinge cartonașul ca să vezi traducerea</div>
-          </div>
+          <div class="face front">${front}</div>
           <div class="face back">
             ${visual(it)}
-            <div class="big">${esc(it.ro)}</div>
-            <div class="word">${esc(it.word)}</div>
+            <div class="big">${esc(fromRo ? it.word : it.ro)}</div>
+            ${fromRo ? '' : `<div class="word">${esc(it.word)}</div>`}
             ${it.pron ? `<div class="pron">[${esc(it.pron)}]</div>` : ''}
+            ${fromRo ? `<div class="trans">= ${esc(it.ro)}</div>` : ''}
             ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
+            ${speakBtn(it.word, lang.tts)}
           </div>
         </div>
       </div>
-      <div class="row">
-        <button class="btn bad" id="no">✗ Nu știu</button>
-        <button class="btn good" id="yes">✓ Știu</button>
+      <div class="step-hint" id="hint">Pasul 1: gândește-te la răspuns, apoi apasă butonul</div>
+      <div id="actions">
+        <button class="btn primary big-btn" id="show">👁 Arată răspunsul</button>
       </div>`;
     const card = document.getElementById('card');
-    card.onclick = () => card.classList.toggle('flipped');
-    document.getElementById('yes').onclick = () => { queue.shift(); known++; render(); };
-    document.getElementById('no').onclick = () => {
-      // îl punem înapoi, ceva mai încolo, ca să-l mai vezi o dată
-      const item = queue.shift();
-      queue.splice(Math.min(queue.length, 3), 0, item);
-      render();
+    const reveal = () => {
+      if (card.classList.contains('flipped')) return;
+      card.classList.add('flipped');
+      if (fromRo) speak(it.word, lang.tts);
+      document.getElementById('hint').textContent = 'Pasul 2: ai știut răspunsul?';
+      document.getElementById('actions').innerHTML = `
+        <div class="row">
+          <button class="btn bad big-btn" id="no">✗ Nu l-am știut</button>
+          <button class="btn good big-btn" id="yes">✓ L-am știut</button>
+        </div>`;
+      document.getElementById('yes').onclick = () => { queue.shift(); known++; render(); };
+      document.getElementById('no').onclick = () => {
+        // îl punem înapoi, ceva mai încolo, ca să-l mai vezi o dată
+        const item = queue.shift();
+        queue.splice(Math.min(queue.length, 3), 0, item);
+        again++;
+        render();
+      };
     };
-    speak(it.word, lang.tts);
+    card.onclick = (e) => { if (!e.target.closest('[data-speak]')) reveal(); };
+    document.getElementById('show').onclick = reveal;
+    document.getElementById('how').onclick = intro;
+    if (!fromRo) speak(it.word, lang.tts);
   }
-  render();
+
+  if (localStorage.getItem(CARDS_HELP_KEY)) render(); else intro();
 }
 
 function viewTestChoice(lang, cat, sub) {
@@ -581,12 +644,14 @@ function viewError(msg) {
 /* ---------- router ---------- */
 async function router() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  runCleanup();
   const [code, catId, subId, mode, dir] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   try {
     if (!code) return await viewHome();
     const lang = await getLang(code);
     if (!lang) return viewError('Limba nu a fost găsită.');
     if (!catId) return await viewCategories(lang);
+    if (catId === 'apel') return subId ? await viewCall(lang, subId, mode) : await viewCallSetup(lang);
     const cat = lang.categories.find((c) => c.id === catId);
     if (!cat) return viewError('Categoria nu a fost găsită.');
     if (!subId) return await viewSubcategories(lang, cat);

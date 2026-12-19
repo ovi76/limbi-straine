@@ -1,0 +1,416 @@
+{
+  "character": {
+    "name": "Giulia",
+    "city": "Roma",
+    "about": "Giulia e din Roma. Vorbește cu tine ca la telefon, pe teme diferite. Dacă te blochezi, apasă 🇷🇴 Ajutor și spune-i în română ce vrei."
+  },
+  "praise": [
+    { "it": "Bene!", "ro": "Bine!" },
+    { "it": "Perfetto!", "ro": "Perfect!" },
+    { "it": "Bravo!", "ro": "Bravo!" },
+    { "it": "Benissimo!", "ro": "Foarte bine!" }
+  ],
+  "notUnderstood": [
+    { "it": "Scusa, non ho capito.", "ro": "Scuze, n-am înțeles." },
+    { "it": "Come? Non ho capito bene.", "ro": "Poftim? N-am înțeles bine." }
+  ],
+  "repeatIntro": { "it": "Certo! Ripeto più piano.", "ro": "Sigur! Repet mai rar." },
+  "anyReact": { "it": "Ah, capisco!", "ro": "Ah, înțeleg!" },
+  "defaults": { "name": "amico", "name_ro": "prietene" },
+  "phrasebook": [
+    { "keys": ["nu inteleg", "nu am inteles", "n am inteles", "nu pricep", "nu am prins"], "it": "Non ho capito. Puoi ripetere?", "pron": "non o ca-pí-to. puói ri-pé-te-re", "ro": "N-am înțeles. Poți repeta?" },
+    { "keys": ["repeta", "inca o data", "mai spune o data", "mai zi o data"], "it": "Puoi ripetere, per favore?", "pron": "puói ri-pé-te-re, per fa-vó-re", "ro": "Poți repeta, te rog?" },
+    { "keys": ["mai incet", "mai rar", "prea repede", "prea rapid", "mai incetisor"], "it": "Più piano, per favore.", "pron": "piu piá-no, per fa-vó-re", "ro": "Mai rar, te rog." },
+    { "keys": ["ce inseamna"], "it": "Cosa vuol dire?", "pron": "có-za vuól dí-re", "ro": "Ce înseamnă?" },
+    { "keys": ["cum se spune", "cum se zice"], "it": "Come si dice … in italiano?", "pron": "có-me si dí-ce … in i-ta-liá-no", "ro": "Cum se spune … în italiană?" },
+    { "keys": ["multumesc", "mersi"], "it": "Grazie!", "pron": "grá-ție", "ro": "Mulțumesc!" },
+    { "keys": ["scuze", "scuzati", "scuza ma", "pardon", "imi pare rau"], "it": "Scusa!", "pron": "scú-za", "ro": "Scuze!" },
+    { "keys": ["trebuie sa plec", "la revedere", "inchid", "pa pa"], "it": "Devo andare. Ciao, a presto!", "pron": "dé-vo an-dá-re. ciáo, a prés-to", "ro": "Trebuie să plec. Pa, pe curând!" },
+    { "keys": ["nu stiu"], "it": "Non lo so.", "pron": "non lo so", "ro": "Nu știu." },
+    { "keys": ["da"], "exact": true, "it": "Sì.", "pron": "si", "ro": "Da." },
+    { "keys": ["nu"], "exact": true, "it": "No.", "pron": "no", "ro": "Nu." }
+  ],
+  "themes": [
+    {
+      "id": "prezentare",
+      "name": "Să ne cunoaștem",
+      "icon": "👋",
+      "scene": "Giulia vrea să te cunoască: cum te cheamă, de unde ești, câți ani ai.",
+      "steps": [
+        {
+          "say": "Ciao! Sono Giulia. Come ti chiami?",
+          "ro": "Salut! Sunt Giulia. Cum te cheamă?",
+          "any": true,
+          "anyCapture": "name",
+          "replies": [
+            { "it": "Mi chiamo …", "ro": "Mă numesc …", "pron": "mi chiá-mo …", "fill": "numele tău", "match": ["mi chiamo", "chiamo", "il mio nome e", "sono"], "capture": "name", "ro_keys": ["numesc", "cheama", "nume", "numele"], "react": "Piacere, {name}!", "react_ro": "Încântată, {name}!" }
+          ]
+        },
+        {
+          "say": "Come stai?",
+          "ro": "Ce mai faci?",
+          "replies": [
+            { "it": "Non molto bene.", "ro": "Nu prea bine.", "pron": "non mól-to bé-ne", "match": ["male", "non bene", "non molto bene", "non sto bene", "malissimo"], "ro_keys": ["rau", "prost", "nu prea bine", "nu bine"], "react": "Oh, mi dispiace! Coraggio!", "react_ro": "Oh, îmi pare rău! Curaj!" },
+            { "it": "Bene, grazie. E tu?", "ro": "Bine, mulțumesc. Și tu?", "pron": "bé-ne, grá-ție. e tu", "match": ["bene", "benissimo", "molto bene", "tutto bene"], "ro_keys": ["bine", "foarte bine", "excelent"], "react": "Anch'io sto bene, grazie!", "react_ro": "Și eu sunt bine, mulțumesc!" },
+            { "it": "Così così.", "ro": "Așa și așa.", "pron": "co-sí co-sí", "match": ["cosi cosi", "cosi", "insomma"], "ro_keys": ["asa si asa", "asa", "potrivit", "merge"], "react": "Va bene, capita!", "react_ro": "E în regulă, se întâmplă!" }
+          ]
+        },
+        {
+          "say": "Di dove sei?",
+          "ro": "De unde ești?",
+          "any": true,
+          "replies": [
+            { "it": "Sono rumeno. / Sono rumena.", "ro": "Sunt român. / Sunt româncă.", "pron": "só-no ru-mé-no / ru-mé-na", "match": ["rumeno", "rumena", "romania", "romeno", "romena", "rumania"], "ro_keys": ["roman", "romanca", "romania"], "react": "Ah, la Romania! Che bello!", "react_ro": "Ah, România! Ce frumos!" },
+            { "it": "Sono di …", "ro": "Sunt din … [orașul tău]", "pron": "só-no di …", "fill": "orașul tău", "match": ["sono di", "vengo da", "vengo di", "sono da"], "ro_keys": ["din", "oras", "orasul"], "react": "Che bello!", "react_ro": "Ce frumos!" }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "E adesso dove abiti?",
+          "ro": "Și acum unde locuiești?",
+          "any": true,
+          "replies": [
+            { "it": "Abito a …", "ro": "Locuiesc în … [oraș]", "pron": "á-bi-to a …", "fill": "orașul", "match": ["abito", "vivo", "sto a"], "ro_keys": ["locuiesc", "stau", "traiesc"], "react": "Bella città!", "react_ro": "Frumos oraș!" }
+          ]
+        },
+        {
+          "say": "Quanti anni hai?",
+          "ro": "Câți ani ai?",
+          "replies": [
+            { "it": "Ho … anni.", "ro": "Am … ani.", "pron": "o … án-ni", "fill": "vârsta ta, în italiană", "match": ["anni", "#num"], "ro_keys": ["ani", "varsta", "am"], "react": "Ah, ok! Io ho trentadue anni.", "react_ro": "Ah, bine! Eu am treizeci și doi de ani." }
+          ]
+        },
+        {
+          "say": "Parli italiano?",
+          "ro": "Vorbești italiană?",
+          "replies": [
+            { "it": "Sto imparando.", "ro": "Învăț.", "pron": "sto im-pa-rán-do", "match": ["imparando", "imparo", "studio", "studiando"], "ro_keys": ["invat", "invatam", "studiez"], "react": "Bravo! Parli già bene!", "react_ro": "Bravo! Deja vorbești bine!" },
+            { "it": "Un po'.", "ro": "Puțin.", "pron": "un po", "match": ["un po", "poco", "un pochino", "pochissimo"], "ro_keys": ["putin", "putintel"], "react": "Ma parli già bene!", "react_ro": "Dar deja vorbești bine!" },
+            { "it": "No, non ancora.", "ro": "Nu, încă nu.", "pron": "no, non an-có-ra", "match": ["no", "non ancora", "ancora no"], "ro_keys": ["inca nu", "nu"], "react": "Ma stai parlando con me!", "react_ro": "Dar vorbești cu mine!" }
+          ]
+        },
+        {
+          "min": "greu",
+          "say": "Che lavoro fai?",
+          "ro": "Cu ce te ocupi? (Ce meserie ai?)",
+          "any": true,
+          "replies": [
+            { "it": "Sono in pensione.", "ro": "Sunt pensionar.", "pron": "só-no in pen-sió-ne", "match": ["pensione", "pensionato", "pensionata"], "ro_keys": ["pensionar", "pensionara", "pensie"], "react": "Che bello, hai tempo per imparare!", "react_ro": "Ce bine, ai timp să înveți!" },
+            { "it": "Sono …", "ro": "Sunt … [meseria ta]", "pron": "só-no …", "fill": "meseria ta", "match": ["sono", "faccio", "lavoro"], "ro_keys": ["sunt", "lucrez", "meserie", "ocup"], "react": "Interessante!", "react_ro": "Interesant!" }
+          ]
+        },
+        {
+          "min": "greu",
+          "say": "Ti piace l'Italia?",
+          "ro": "Îți place Italia?",
+          "replies": [
+            { "it": "Non ci sono mai stato.", "ro": "N-am fost niciodată acolo.", "pron": "non ci só-no mai stá-to", "match": ["mai stato", "mai stata", "non ci sono"], "ro_keys": ["niciodata", "n am fost", "nu am fost", "fost"], "react": "Devi venire! È bellissima.", "react_ro": "Trebuie să vii! E foarte frumoasă." },
+            { "it": "Sì, mi piace molto!", "ro": "Da, îmi place mult!", "pron": "si, mi piá-ce mól-to", "match": ["mi piace", "molto", "si", "tantissimo", "bellissima"], "ro_keys": ["place", "mult", "da"], "react": "Anche a me! È il mio paese.", "react_ro": "Și mie! E țara mea." }
+          ]
+        },
+        {
+          "say": "È stato un piacere, {name}! Ci sentiamo presto. Ciao!",
+          "ro": "A fost o plăcere, {name}! Vorbim curând. Pa!",
+          "last": true,
+          "any": true,
+          "replies": [
+            { "it": "Ciao, a presto!", "ro": "Pa, pe curând!", "pron": "ciáo, a prés-to", "match": ["ciao", "a presto", "arrivederci", "grazie", "piacere"], "ro_keys": ["pa", "curand", "revedere", "multumesc"], "react": "Ciao ciao!", "react_ro": "Pa pa!" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cafenea",
+      "name": "La cafenea",
+      "icon": "☕",
+      "scene": "Giulia e barista la „Bar Roma”. Comanzi ceva de băut și plătești.",
+      "steps": [
+        {
+          "say": "Buongiorno! Benvenuto al Bar Roma. Cosa prendi?",
+          "ro": "Bună ziua! Bine ai venit la Bar Roma. Ce iei?",
+          "replies": [
+            { "it": "Un cappuccino, per favore.", "ro": "Un cappuccino, te rog.", "pron": "un cap-put-cí-no, per fa-vó-re", "match": ["cappuccino", "capuccino"], "ro_keys": ["cappuccino", "capucino", "lapte"], "react": "Un cappuccino, subito!", "react_ro": "Un cappuccino, imediat!" },
+            { "it": "Un caffè, per favore.", "ro": "O cafea, te rog.", "pron": "un caf-fé, per fa-vó-re", "match": ["caffe", "espresso", "caffè"], "ro_keys": ["cafea", "cafeluta", "espresso"], "react": "Un caffè, subito!", "react_ro": "O cafea, imediat!" },
+            { "it": "Un tè, per favore.", "ro": "Un ceai, te rog.", "pron": "un te, per fa-vó-re", "match": ["un te", "the", "un the", "te caldo"], "ro_keys": ["ceai"], "react": "Un tè, subito!", "react_ro": "Un ceai, imediat!" },
+            { "it": "Un'acqua, per favore.", "ro": "O apă, te rog.", "pron": "u-nác-cua, per fa-vó-re", "match": ["acqua"], "ro_keys": ["apa"], "react": "Un'acqua, subito!", "react_ro": "O apă, imediat!" }
+          ]
+        },
+        {
+          "say": "Vuoi anche un cornetto?",
+          "ro": "Vrei și un croissant (cornetto)?",
+          "replies": [
+            { "it": "Sì, grazie!", "ro": "Da, mulțumesc!", "pron": "si, grá-ție", "match": ["si", "volentieri", "certo", "va bene", "un cornetto"], "ro_keys": ["da", "vreau", "sigur", "croissant", "corn"], "react": "Ottimo! È ancora caldo.", "react_ro": "Excelent! E încă cald." },
+            { "it": "No, grazie.", "ro": "Nu, mulțumesc.", "pron": "no, grá-ție", "match": ["no", "niente"], "ro_keys": ["nu", "fara"], "react": "Va bene!", "react_ro": "E în regulă!" }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Lo prendi qui o da portare via?",
+          "ro": "Îl iei aici sau la pachet?",
+          "replies": [
+            { "it": "Da portare via.", "ro": "La pachet.", "pron": "da por-tá-re ví-a", "match": ["portare via", "via", "asporto", "portar via"], "ro_keys": ["pachet", "plec", "iau cu mine"], "react": "Va bene, te lo preparo.", "react_ro": "Bine, ți-l pregătesc." },
+            { "it": "Qui, grazie.", "ro": "Aici, mulțumesc.", "pron": "cui, grá-ție", "match": ["qui", "qua", "al banco", "seduto", "seduta"], "ro_keys": ["aici", "stau", "masa"], "react": "Perfetto, siediti pure!", "react_ro": "Perfect, ia loc!" }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Con zucchero?",
+          "ro": "Cu zahăr?",
+          "replies": [
+            { "it": "No, senza zucchero.", "ro": "Nu, fără zahăr.", "pron": "no, sén-ța țúc-che-ro", "match": ["senza", "no"], "ro_keys": ["fara", "nu"], "react": "Va bene, senza zucchero.", "react_ro": "Bine, fără zahăr." },
+            { "it": "Sì, un po'.", "ro": "Da, puțin.", "pron": "si, un po", "match": ["si", "un po", "zucchero", "poco"], "ro_keys": ["da", "putin", "zahar"], "react": "Ecco lo zucchero.", "react_ro": "Poftim zahărul." }
+          ]
+        },
+        {
+          "say": "Ecco qua. Altro?",
+          "ro": "Poftim. Altceva?",
+          "replies": [
+            { "it": "Sì, un bicchiere d'acqua.", "ro": "Da, un pahar cu apă.", "pron": "si, un bic-chié-re dác-cua", "match": ["acqua", "bicchiere"], "ro_keys": ["apa", "pahar"], "react": "Ecco l'acqua!", "react_ro": "Poftim apa!" },
+            { "it": "No, basta così. Grazie.", "ro": "Nu, atât. Mulțumesc.", "pron": "no, bás-ta co-sí. grá-ție", "match": ["basta", "no", "niente", "nient altro", "e tutto"], "ro_keys": ["atat", "nimic", "nu", "gata"], "react": "Perfetto!", "react_ro": "Perfect!" }
+          ]
+        },
+        {
+          "say": "Vuoi pagare adesso?",
+          "ro": "Vrei să plătești acum?",
+          "replies": [
+            { "it": "Sì. Quanto costa?", "ro": "Da. Cât costă?", "pron": "si. cuán-to cós-ta", "match": ["quanto", "costa", "conto", "pagare", "si"], "ro_keys": ["cat", "costa", "platesc", "plata", "nota", "da"], "react": "Sono tre euro e cinquanta.", "react_ro": "Sunt trei euro și cincizeci (de cenți)." }
+          ]
+        },
+        {
+          "min": "greu",
+          "say": "Paghi con la carta o in contanti?",
+          "ro": "Plătești cu cardul sau cash (numerar)?",
+          "replies": [
+            { "it": "Con la carta.", "ro": "Cu cardul.", "pron": "con la cár-ta", "match": ["carta", "bancomat", "card"], "ro_keys": ["card", "cardul"], "react": "Perfetto, appoggia pure la carta.", "react_ro": "Perfect, apropie cardul." },
+            { "it": "In contanti.", "ro": "Cash.", "pron": "in con-tán-ti", "match": ["contanti", "contante", "cash"], "ro_keys": ["cash", "numerar", "bani", "lichid"], "react": "Ecco il resto.", "react_ro": "Poftim restul." }
+          ]
+        },
+        {
+          "say": "Grazie a te! Buona giornata!",
+          "ro": "Mulțumesc și eu! O zi bună!",
+          "last": true,
+          "any": true,
+          "replies": [
+            { "it": "Grazie, altrettanto!", "ro": "Mulțumesc, la fel!", "pron": "grá-ție, al-tret-tán-to", "match": ["grazie", "altrettanto", "buona giornata", "ciao", "arrivederci"], "ro_keys": ["multumesc", "la fel", "zi buna", "pa"], "react": "Ciao, a domani!", "react_ro": "Pa, pe mâine!" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "haine",
+      "name": "La magazinul de haine",
+      "icon": "👕",
+      "scene": "Giulia lucrează într-un magazin de haine. Cumperi un tricou: culoare, mărime, preț.",
+      "steps": [
+        {
+          "say": "Buongiorno! Posso aiutarti?",
+          "ro": "Bună ziua! Te pot ajuta?",
+          "replies": [
+            { "it": "Sì, cerco una maglietta.", "ro": "Da, caut un tricou.", "pron": "si, cér-co ú-na ma-liét-ta", "match": ["maglietta", "magliette", "t shirt", "tshirt"], "ro_keys": ["tricou", "caut", "bluza"], "react": "Certo! Ecco le magliette.", "react_ro": "Sigur! Uite tricourile." },
+            { "it": "Sì, cerco un maglione.", "ro": "Da, caut un pulover.", "pron": "si, cér-co un ma-lió-ne", "match": ["maglione", "maglioni"], "ro_keys": ["pulover", "flanela"], "react": "Certo! Ecco i maglioni.", "react_ro": "Sigur! Uite puloverele." },
+            { "it": "Guardo solo, grazie.", "ro": "Doar mă uit, mulțumesc.", "pron": "guár-do só-lo, grá-ție", "match": ["guardo", "solo", "do un occhiata"], "ro_keys": ["uit", "doar"], "react": "Va bene! Guarda, queste magliette sono nuove.", "react_ro": "Bine! Uite, tricourile astea sunt noi." }
+          ]
+        },
+        {
+          "say": "Di che colore?",
+          "ro": "Ce culoare?",
+          "replies": [
+            { "it": "Blu, per favore.", "ro": "Albastru, te rog.", "pron": "blu, per fa-vó-re", "match": ["blu", "azzurro", "azzurra"], "ro_keys": ["albastru", "bleu"], "react": "Il blu è molto elegante!", "react_ro": "Albastrul e foarte elegant!" },
+            { "it": "Verde, per favore.", "ro": "Verde, te rog.", "pron": "vér-de, per fa-vó-re", "match": ["verde"], "ro_keys": ["verde"], "react": "Il verde ti sta bene!", "react_ro": "Verdele îți vine bine!" },
+            { "it": "Nero, per favore.", "ro": "Negru, te rog.", "pron": "né-ro, per fa-vó-re", "match": ["nero", "nera"], "ro_keys": ["negru", "neagra"], "react": "Il nero va con tutto!", "react_ro": "Negrul merge cu orice!" },
+            { "hidden": true, "it": "Bianco / Rosso / Grigio…", "ro": "Alb / Roșu / Gri…", "match": ["bianco", "bianca", "rosso", "rossa", "grigio", "grigia", "giallo", "gialla", "rosa", "viola", "marrone", "arancione"], "react": "Ottima scelta!", "react_ro": "Excelentă alegere!" }
+          ]
+        },
+        {
+          "say": "Che taglia porti?",
+          "ro": "Ce mărime porți?",
+          "replies": [
+            { "it": "La M, grazie.", "ro": "M, mulțumesc.", "pron": "la ém-me, grá-ție", "match": ["m", "emme", "media", "medium"], "ro_keys": ["m", "medie", "mijlocie"], "react": "Ecco la M.", "react_ro": "Poftim mărimea M." },
+            { "it": "La L, grazie.", "ro": "L, mulțumesc.", "pron": "la él-le, grá-ție", "match": ["l", "elle", "large", "grande"], "ro_keys": ["l", "mare", "large"], "react": "Ecco la L.", "react_ro": "Poftim mărimea L." },
+            { "it": "La S, grazie.", "ro": "S, mulțumesc.", "pron": "la és-se, grá-ție", "match": ["s", "esse", "small", "piccola"], "ro_keys": ["s", "mica", "small"], "react": "Ecco la S.", "react_ro": "Poftim mărimea S." },
+            { "hidden": true, "it": "La XL.", "ro": "XL.", "match": ["xl", "xxl", "extra", "#num"], "react": "Ecco qua.", "react_ro": "Poftim." }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Vuoi provarla? Il camerino è lì, a destra.",
+          "ro": "Vrei să-l probezi? Cabina e acolo, la dreapta.",
+          "replies": [
+            { "it": "No, va bene così.", "ro": "Nu, e bine așa.", "pron": "no, va bé-ne co-sí", "match": ["no", "non serve"], "ro_keys": ["nu", "nu e nevoie"], "react": "Va bene!", "react_ro": "Bine!" },
+            { "it": "Sì, grazie.", "ro": "Da, mulțumesc.", "pron": "si, grá-ție", "match": ["si", "certo", "volentieri", "provo"], "ro_keys": ["da", "probez", "incerc"], "react": "Prego!", "react_ro": "Cu plăcere!" }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Allora? Come ti sta?",
+          "ro": "Ei? Cum îți vine?",
+          "replies": [
+            { "it": "È troppo grande.", "ro": "E prea mare.", "pron": "e tróp-po grán-de", "match": ["grande", "larga", "largo", "lunga"], "ro_keys": ["mare", "larg", "lung"], "react": "Ti porto una taglia più piccola.", "react_ro": "Îți aduc o mărime mai mică." },
+            { "it": "È troppo piccola.", "ro": "E prea mic.", "pron": "e tróp-po píc-co-la", "match": ["piccola", "piccolo", "stretta", "stretto", "corta"], "ro_keys": ["mic", "stramt", "scurt"], "react": "Ti porto una taglia più grande.", "react_ro": "Îți aduc o mărime mai mare." },
+            { "it": "Mi sta bene!", "ro": "Îmi vine bine!", "pron": "mi sta bé-ne", "match": ["bene", "perfetta", "perfetto", "bella", "bello", "mi piace"], "ro_keys": ["bine", "perfect", "frumos", "place"], "react": "Sì, ti sta benissimo!", "react_ro": "Da, îți vine foarte bine!" }
+          ]
+        },
+        {
+          "say": "La prendi?",
+          "ro": "Îl iei?",
+          "replies": [
+            { "it": "Sì. Quanto costa?", "ro": "Da. Cât costă?", "pron": "si. cuán-to cós-ta", "match": ["quanto", "costa", "prezzo"], "ro_keys": ["cat", "costa", "pret"], "react": "Costa venti euro.", "react_ro": "Costă douăzeci de euro." },
+            { "it": "Sì, la prendo.", "ro": "Da, îl iau.", "pron": "si, la prén-do", "match": ["prendo", "si", "certo"], "ro_keys": ["iau", "da", "cumpar"], "react": "Benissimo! Sono venti euro.", "react_ro": "Foarte bine! Sunt douăzeci de euro." },
+            { "it": "No, grazie.", "ro": "Nu, mulțumesc.", "pron": "no, grá-ție", "match": ["no"], "ro_keys": ["nu"], "react": "Va bene, nessun problema.", "react_ro": "Bine, nicio problemă." }
+          ]
+        },
+        {
+          "min": "greu",
+          "say": "Vuoi anche un paio di pantaloni neri? Oggi sono in offerta.",
+          "ro": "Vrei și o pereche de pantaloni negri? Azi sunt la ofertă.",
+          "replies": [
+            { "it": "No, grazie, solo questo.", "ro": "Nu, mulțumesc, doar asta.", "pron": "no, grá-ție, só-lo cués-to", "match": ["no", "solo"], "ro_keys": ["nu", "doar", "atat"], "react": "Va bene!", "react_ro": "Bine!" },
+            { "it": "Sì, perché no!", "ro": "Da, de ce nu!", "pron": "si, per-ché no", "match": ["perche no", "si", "certo", "volentieri"], "ro_keys": ["da", "de ce nu", "pantaloni"], "react": "Ottimo! Allora in totale sono cinquanta euro.", "react_ro": "Excelent! Atunci în total sunt cincizeci de euro." }
+          ]
+        },
+        {
+          "say": "Grazie e arrivederci!",
+          "ro": "Mulțumesc și la revedere!",
+          "last": true,
+          "any": true,
+          "replies": [
+            { "it": "Grazie, arrivederci!", "ro": "Mulțumesc, la revedere!", "pron": "grá-ție, ar-ri-ve-dér-ci", "match": ["grazie", "arrivederci", "ciao", "buona giornata"], "ro_keys": ["multumesc", "revedere", "pa"], "react": "Buona giornata!", "react_ro": "O zi bună!" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drum",
+      "name": "Pe stradă: cer drumul",
+      "icon": "🗺️",
+      "scene": "Ești în Roma și te-ai rătăcit. Giulia e o trecătoare care te ajută să găsești drumul.",
+      "steps": [
+        {
+          "say": "Ciao! Hai bisogno di aiuto?",
+          "ro": "Salut! Ai nevoie de ajutor?",
+          "replies": [
+            { "it": "Sì, scusa. Dov'è la stazione?", "ro": "Da, scuze. Unde e gara?", "pron": "si, scú-za. do-vé la sta-țió-ne", "match": ["stazione"], "ro_keys": ["gara", "statie", "tren"], "react": "La stazione? Non è lontano.", "react_ro": "Gara? Nu e departe." },
+            { "it": "Sì, scusa. Dov'è il Colosseo?", "ro": "Da, scuze. Unde e Colosseumul?", "pron": "si, scú-za. do-vé il co-los-sé-o", "match": ["colosseo"], "ro_keys": ["colosseum", "coloseum", "colosseumul"], "react": "Il Colosseo? Non è lontano.", "react_ro": "Colosseumul? Nu e departe." },
+            { "it": "Sì, scusa. C'è una farmacia qui vicino?", "ro": "Da, scuze. E o farmacie pe aproape?", "pron": "si, scú-za. ce ú-na far-ma-cí-a cui vi-cí-no", "match": ["farmacia"], "ro_keys": ["farmacie", "medicamente"], "react": "Sì, c'è una farmacia qui vicino.", "react_ro": "Da, e o farmacie aici aproape." },
+            { "hidden": true, "it": "Dov'è …?", "ro": "Unde e …?", "match": ["dov e", "dove", "cerco", "si"], "react": "Certo, ti aiuto io.", "react_ro": "Sigur, te ajut eu." }
+          ]
+        },
+        {
+          "say": "Allora: vai sempre dritto, poi giri a destra.",
+          "ro": "Deci: mergi tot înainte, apoi cotești la dreapta.",
+          "replies": [
+            { "it": "Sempre dritto e poi a destra?", "ro": "Tot înainte și apoi la dreapta?", "pron": "sém-pre drít-to e poi a dés-tra", "match": ["dritto", "destra", "diritto"], "ro_keys": ["inainte", "dreapta"], "react": "Sì, esatto!", "react_ro": "Da, exact!" },
+            { "it": "Ho capito, grazie.", "ro": "Am înțeles, mulțumesc.", "pron": "o ca-pí-to, grá-ție", "match": ["ho capito", "capito", "ok", "va bene", "grazie"], "ro_keys": ["inteles", "multumesc", "bine"], "react": "Prego!", "react_ro": "Cu plăcere!" }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Hai altre domande?",
+          "ro": "Mai ai întrebări?",
+          "replies": [
+            { "it": "Sì. È lontano?", "ro": "Da. E departe?", "pron": "si. e lon-tá-no", "match": ["lontano", "lontana", "distanza", "quanto ci vuole", "minuti"], "ro_keys": ["departe", "distanta", "cat dureaza", "minute"], "react": "No, è vicino. Cinque minuti a piedi.", "react_ro": "Nu, e aproape. Cinci minute pe jos." },
+            { "it": "No, grazie mille!", "ro": "Nu, mulțumesc mult!", "pron": "no, grá-ție míl-le", "match": ["no", "grazie"], "ro_keys": ["nu", "multumesc"], "react": "Prego! È vicino, cinque minuti a piedi.", "react_ro": "Cu plăcere! E aproape, cinci minute pe jos." }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Sei a piedi o in macchina?",
+          "ro": "Ești pe jos sau cu mașina?",
+          "replies": [
+            { "it": "A piedi.", "ro": "Pe jos.", "pron": "a pié-di", "match": ["piedi", "piede", "a piedi"], "ro_keys": ["jos", "pe jos", "picioare"], "react": "Perfetto, è una bella passeggiata.", "react_ro": "Perfect, e o plimbare frumoasă." },
+            { "it": "In macchina.", "ro": "Cu mașina.", "pron": "in mác-chi-na", "match": ["macchina", "auto", "in macchina"], "ro_keys": ["masina", "masini"], "react": "Allora attenzione, c'è molto traffico!", "react_ro": "Atunci atenție, e trafic mare!" }
+          ]
+        },
+        {
+          "min": "greu",
+          "say": "Vedi la banca lì, all'angolo? Dopo la banca, giri a sinistra.",
+          "ro": "Vezi banca de acolo, de la colț? După bancă, cotești la stânga.",
+          "replies": [
+            { "it": "Dopo la banca, a sinistra. Ok!", "ro": "După bancă, la stânga. Bine!", "pron": "dó-po la bán-ca, a si-nís-tra. o-chéi", "match": ["sinistra", "banca"], "ro_keys": ["stanga", "banca"], "react": "Bravo, esatto!", "react_ro": "Bravo, exact!" },
+            { "it": "Sì, la vedo.", "ro": "Da, o văd.", "pron": "si, la vé-do", "match": ["vedo", "si", "capito", "ok"], "ro_keys": ["vad", "da", "inteles"], "react": "Ecco, dopo la banca a sinistra.", "react_ro": "Așa, după bancă la stânga." }
+          ]
+        },
+        {
+          "say": "Buona giornata e buon viaggio!",
+          "ro": "O zi bună și drum bun!",
+          "last": true,
+          "any": true,
+          "replies": [
+            { "it": "Grazie mille, ciao!", "ro": "Mulțumesc mult, pa!", "pron": "grá-ție míl-le, ciáo", "match": ["grazie", "ciao", "arrivederci", "altrettanto"], "ro_keys": ["multumesc", "pa", "revedere"], "react": "Ciao!", "react_ro": "Pa!" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "piata",
+      "name": "La piață (numere, prețuri)",
+      "icon": "🍅",
+      "scene": "Giulia vinde fructe și legume la piață. Ceri ce vrei, câte vrei și plătești.",
+      "steps": [
+        {
+          "say": "Buongiorno! Frutta fresca! Cosa ti do?",
+          "ro": "Bună ziua! Fructe proaspete! Ce să-ți dau?",
+          "replies": [
+            { "it": "Vorrei delle mele.", "ro": "Aș vrea niște mere.", "pron": "vor-réi dél-le mé-le", "match": ["mele", "mela"], "ro_keys": ["mere", "mar"], "react": "Le mele sono buonissime oggi!", "react_ro": "Merele sunt foarte bune azi!" },
+            { "it": "Vorrei delle arance.", "ro": "Aș vrea niște portocale.", "pron": "vor-réi dél-le a-rán-ce", "match": ["arance", "arancia", "arancie"], "ro_keys": ["portocale", "portocala"], "react": "Arance di Sicilia, dolcissime!", "react_ro": "Portocale din Sicilia, foarte dulci!" },
+            { "it": "Vorrei delle banane.", "ro": "Aș vrea niște banane.", "pron": "vor-réi dél-le ba-ná-ne", "match": ["banane", "banana"], "ro_keys": ["banane", "banana"], "react": "Ecco le banane!", "react_ro": "Poftim bananele!" },
+            { "hidden": true, "it": "Vorrei …", "ro": "Aș vrea …", "match": ["vorrei", "pere", "uva", "fragole", "pesche", "limoni", "pomodori"], "react": "Certo!", "react_ro": "Sigur!" }
+          ]
+        },
+        {
+          "say": "Quanto ne vuoi?",
+          "ro": "Cât vrei?",
+          "replies": [
+            { "it": "Un chilo, per favore.", "ro": "Un kilogram, te rog.", "pron": "un chí-lo, per fa-vó-re", "match": ["chilo", "chili", "kg", "kilo", "chilogrammo"], "ro_keys": ["kilogram", "kilo", "kg"], "react": "Un chilo, ecco qua.", "react_ro": "Un kilogram, poftim." },
+            { "it": "Mezzo chilo, per favore.", "ro": "Jumătate de kilogram, te rog.", "pron": "méd-dzo chí-lo, per fa-vó-re", "match": ["mezzo"], "ro_keys": ["jumatate", "500"], "react": "Mezzo chilo, ecco qua.", "react_ro": "Jumătate de kilogram, poftim." },
+            { "it": "Quattro, per favore.", "ro": "Patru, te rog.", "pron": "cuát-tro, per fa-vó-re", "match": ["#num"], "ro_keys": ["doua", "trei", "patru", "cinci", "bucati"], "react": "Ecco qua.", "react_ro": "Poftim." }
+          ]
+        },
+        {
+          "say": "Altro?",
+          "ro": "Altceva?",
+          "replies": [
+            { "it": "Sì, anche dei pomodori.", "ro": "Da, și niște roșii.", "pron": "si, án-che dei po-mo-dó-ri", "match": ["pomodori", "pomodoro"], "ro_keys": ["rosii", "rosie"], "react": "Perfetto, mezzo chilo di pomodori.", "react_ro": "Perfect, o jumătate de kilogram de roșii." },
+            { "it": "No, basta così.", "ro": "Nu, atât.", "pron": "no, bás-ta co-sí", "match": ["no", "basta", "niente", "e tutto"], "ro_keys": ["nu", "atat", "gata", "nimic"], "react": "Va bene.", "react_ro": "Bine." }
+          ]
+        },
+        {
+          "min": "mediu",
+          "say": "Le pesche sono bellissime oggi. Vuoi assaggiare?",
+          "ro": "Piersicile sunt foarte frumoase azi. Vrei să guști?",
+          "replies": [
+            { "it": "No, grazie.", "ro": "Nu, mulțumesc.", "pron": "no, grá-ție", "match": ["no"], "ro_keys": ["nu"], "react": "Va bene!", "react_ro": "Bine!" },
+            { "it": "Sì, volentieri!", "ro": "Da, cu plăcere!", "pron": "si, vo-len-tié-ri", "match": ["si", "volentieri", "certo", "grazie"], "ro_keys": ["da", "placere", "gust"], "react": "Buona, vero?", "react_ro": "Bună, nu-i așa?" }
+          ]
+        },
+        {
+          "min": "greu",
+          "say": "Le fragole costano quattro euro al chilo, le ciliegie sei. Cosa preferisci?",
+          "ro": "Căpșunile costă patru euro kilogramul, cireșele șase. Ce preferi?",
+          "replies": [
+            { "it": "Le fragole.", "ro": "Căpșunile.", "pron": "le frá-go-le", "match": ["fragole", "fragola"], "ro_keys": ["capsuni", "capsunile"], "react": "Ottima scelta, sono dolcissime!", "react_ro": "Excelentă alegere, sunt foarte dulci!" },
+            { "it": "Le ciliegie.", "ro": "Cireșele.", "pron": "le ci-lié-ge", "match": ["ciliegie", "ciliegia", "ciliege"], "ro_keys": ["cirese", "ciresele"], "react": "Ottima scelta!", "react_ro": "Excelentă alegere!" },
+            { "it": "Niente, grazie.", "ro": "Nimic, mulțumesc.", "pron": "nién-te, grá-ție", "match": ["niente", "no", "nessuna"], "ro_keys": ["nimic", "nu"], "react": "Va bene!", "react_ro": "Bine!" }
+          ]
+        },
+        {
+          "say": "Allora, sono sette euro e cinquanta.",
+          "ro": "Deci, sunt șapte euro și cincizeci (de cenți).",
+          "replies": [
+            { "it": "Ecco dieci euro.", "ro": "Poftim zece euro.", "pron": "éc-co dié-ci éu-ro", "match": ["dieci", "ecco", "euro", "#num"], "ro_keys": ["zece", "poftim", "platesc", "bani"], "react": "Grazie! Ecco due euro e cinquanta di resto.", "react_ro": "Mulțumesc! Poftim doi euro cincizeci rest." },
+            { "it": "Scusa, quanto?", "ro": "Scuze, cât?", "pron": "scú-za, cuán-to", "match": ["quanto"], "action": "repeat", "ro_keys": ["cat", "cat costa"] }
+          ]
+        },
+        {
+          "say": "Grazie, a presto!",
+          "ro": "Mulțumesc, pe curând!",
+          "last": true,
+          "any": true,
+          "replies": [
+            { "it": "Grazie a te, ciao!", "ro": "Mulțumesc și ție, pa!", "pron": "grá-ție a te, ciáo", "match": ["grazie", "ciao", "arrivederci", "presto"], "ro_keys": ["multumesc", "pa", "curand"], "react": "Ciao!", "react_ro": "Pa!" }
+          ]
+        }
+      ]
+    }
+  ]
+}

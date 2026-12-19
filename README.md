@@ -18,12 +18,18 @@ Pronunția folosește vocea telefonului. Dacă nu se aude italiana: Setări → 
   - Numere
 - **Moduri de învățare** pentru fiecare lecție:
   - **Listă** – cuvânt, pronunție, traducere, buton 🔊
-  - **Cartonașe** – întorci cartonașul, marchezi „Știu / Nu știu”
+  - **Cartonașe** – vezi un cuvânt, te gândești, apeși „Arată răspunsul”, apoi spui sincer dacă l-ai știut (cele neștiute revin). Poți alege să vezi întâi italiana sau româna
   - **Test** – fără variante de răspuns: vezi cuvântul în română și îl **scrii sau îl spui** în italiană, sau asculți cuvântul și îl scrii (dictare). Aplicația verifică ce ai scris/spus; recordul se salvează pe telefon
   - **Vorbește** 🎤 – aplicația te ascultă prin microfon și îți spune dacă ai pronunțat corect:
     - *Citește cuvântul* – vezi cuvântul italian și îl spui cu voce tare
     - *Spune-l în italiană* – vezi doar traducerea în română și îți amintești singur cuvântul
     - Merge în Google Chrome, cere voie la microfon prima dată și are nevoie de internet
+
+- **📹 Apel video cu Giulia** – un personaj animat care te sună și vorbește cu tine pe o temă (Să ne cunoaștem, La cafenea, La magazinul de haine, Pe stradă, La piață):
+  - 3 niveluri: **Ușor** (vorbește rar, vezi textul + traducerea + variante de răspuns), **Mediu** (viteză normală, mai multe întrebări, traducerea la cerere), **Greu** (fără text, cele mai multe întrebări)
+  - Răspunzi cu vocea (🎤) sau scris (⌨️). Poți spune oricând „Puoi ripetere?” sau „Più piano” și repetă mai rar
+  - **🇷🇴 Ajutor**: îi spui în română ce vrei să răspunzi, iar ghidul îți arată și îți citește fraza în italiană
+  - Dialogurile sunt gata scrise (fără AI), în `data/it-apel.json`: personajul înțelege răspunsurile prevăzute acolo
 
 ## Cum adaugi conținut
 

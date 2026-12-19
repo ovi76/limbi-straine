@@ -5,6 +5,7 @@
     "flag": "🇮🇹",
     "tts": "it-IT",
     "level": "Începători",
-    "file": "data/it.json"
+    "file": "data/it.json",
+    "call": "data/it-apel.json"
   }
 ]
