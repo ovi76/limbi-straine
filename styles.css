@@ -348,3 +348,7 @@ main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe
 .mic-ctl.paused { background: #e0a030; }
 .sub-ro { cursor: pointer; }
 .you-row { background: transparent; box-shadow: none; }
+
+/* buton „Gata, am terminat” în apelul AI */
+.done-btn { display: block; margin: 6px auto 0; background: #22c55e; color: #fff; border: none; }
+.done-btn[hidden] { display: none; }

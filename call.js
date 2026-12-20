@@ -28,6 +28,24 @@ function runCleanup() {
   try { f(); } catch { /* ignorăm */ }
 }
 
+// Ține ecranul aprins cât timp ești în apel (Wake Lock). Întoarce funcția de oprire.
+function keepScreenOn() {
+  let lock = null;
+  let on = true;
+  const ask = async () => {
+    if (!on || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    try { lock = await navigator.wakeLock.request('screen'); } catch { /* ignorăm */ }
+  };
+  const onVis = () => { if (document.visibilityState === 'visible') ask(); };
+  document.addEventListener('visibilitychange', onVis);
+  ask();
+  return () => {
+    on = false;
+    document.removeEventListener('visibilitychange', onVis);
+    if (lock) { lock.release().catch(() => {}); lock = null; }
+  };
+}
+
 async function getCall(lang) {
   if (!lang.call) return null;
   if (!lang._callData) lang._callData = await getJSON(lang.call);
@@ -433,8 +451,10 @@ async function viewCall(lang, themeId, levelKey) {
     if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
     $('pip')?.classList.remove('on');
   }
+  let releaseScreen = () => {};
   activeCleanup = () => {
     ended = true;
+    releaseScreen();
     ring.stop();
     mouth.stop();
     clearInterval(clock);
@@ -706,6 +726,7 @@ async function viewCall(lang, themeId, levelKey) {
 
   /* --- butoane --- */
   $('accept').onclick = () => {
+    releaseScreen = keepScreenOn();
     ring.stop();
     $('ring').hidden = true;
     $('ui').hidden = false;

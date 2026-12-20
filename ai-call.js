@@ -47,6 +47,7 @@ function aiSettings() {
     level: AI_LEVELS[s.level] ? s.level : 'a1',
     topic: s.topic || 'Ne cunoaștem',
     rate: Number(s.rate) || 0.9,
+    wait: Number(s.wait) || 2.5,
     showRo: s.showRo !== false
   };
 }
@@ -274,6 +275,14 @@ async function viewAiSetup(lang) {
         <button class="btn small" id="srInstall" hidden>⬇️ Descarcă pe telefon</button>
         <div class="note">La AI pleacă doar textul, niciodată sunetul.</div>
       </div>
+      <p class="section-title">7. Cât te aștept când faci o pauză</p>
+      <div class="ai-box">
+        <div class="ai-row rate-row">
+          <span>⚡</span><input id="wait" type="range" min="1" max="6" step="0.5" value="${st.wait}"><span>🐢</span>
+          <b id="waitVal">${st.wait} s</b>
+        </div>
+        <div class="note">Dacă te oprești să te gândești între cuvinte, ${esc(ch.name)} așteaptă atâtea secunde de liniște înainte să considere că ai terminat. Dacă te întrerupe, mărește. Poți trimite și mai repede, cu butonul „➤ Gata”.</div>
+      </div>
 
       <div class="ai-box spent">
         <div>💰 Cheltuit până acum cu AI: <b>${money(getSpent())}</b></div>
@@ -314,6 +323,9 @@ async function viewAiSetup(lang) {
     topic.onchange = () => { st.topic = topic.value.trim() || 'Orice, alege tu'; saveAiSettings(st); };
     const voice = document.getElementById('voice');
     if (voice) voice.onchange = () => { localStorage.setItem(VOICE_PREF(base), voice.value); };
+    const wait = document.getElementById('wait');
+    wait.oninput = () => { document.getElementById('waitVal').textContent = `${wait.value} s`; };
+    wait.onchange = () => { st.wait = Number(wait.value); saveAiSettings(st); };
     const rate = document.getElementById('rate');
     rate.onchange = () => { st.rate = Number(rate.value); saveAiSettings(st); };
     document.getElementById('tryVoice').onclick = () => {
@@ -414,6 +426,7 @@ async function viewAiCall(lang) {
         <div class="subs" id="subs"></div>
         <div class="tip" id="tip" hidden></div>
         <div class="you" id="you"></div>
+        <button class="btn small done-btn" id="doneBtn" hidden>➤ Gata, am terminat</button>
         <div class="status" id="status"></div>
         <form class="type-form" id="typeForm" hidden autocomplete="off">
           <input id="typeInput" type="text" placeholder="Scrie în italiană sau în română…" autocomplete="off" spellcheck="false" enterkeyhint="send">
@@ -436,15 +449,20 @@ async function viewAiCall(lang) {
   const status = $('status');
   const you = $('you');
 
+  let turn = null;       // ascultarea în curs (poate avea mai multe sesiuni de recunoaștere)
   function stopRec() {
+    if (turn) { clearTimeout(turn.timer); turn = null; }
+    $('doneBtn').hidden = true;
     if (rec) { const r = rec; rec = null; try { r.abort(); } catch { /* ignorăm */ } }
   }
   function stopCam() {
     if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
     $('pip')?.classList.remove('on');
   }
+  let releaseScreen = () => {};
   activeCleanup = () => {
     ended = true;
+    releaseScreen();
     ring.stop();
     mouth.stop();
     stopRec();
@@ -488,57 +506,93 @@ async function viewAiCall(lang) {
     mouth.stop();
   }
 
-  /* --- ascultarea automată --- */
+  /* --- ascultarea automată ---
+     Ascultăm continuu și considerăm că ai terminat doar după st.wait secunde de liniște.
+     Dacă telefonul oprește singur recunoașterea (o face la pauze), o repornim și păstrăm textul. */
+  const joinPieces = (list) => {
+    // pe unele Android-uri fiecare rezultat repetă tot textul de până atunci: păstrăm doar varianta cea mai lungă
+    const out = [];
+    for (const raw of list) {
+      const p = raw.trim();
+      if (!p) continue;
+      const last = out[out.length - 1];
+      if (last && p.toLowerCase().startsWith(last.toLowerCase())) out[out.length - 1] = p;
+      else if (last && last.toLowerCase().startsWith(p.toLowerCase())) continue;
+      else out.push(p);
+    }
+    return out.join(' ');
+  };
+
   function listenNow() {
-    if (ended || paused || busy || rec || !SRClass) return;
-    const code = nextLang === 'ro' ? 'ro-RO' : lang.tts;
-    const r = new SRClass();
-    r.lang = code;
-    r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 1;
-    const isLocal = (nextLang === 'ro' ? localRo : localIt) === 'available';
-    if (isLocal) { try { r.processLocally = true; } catch { /* ignorăm */ } }
-    rec = r;
-    let finalText = '';
-    let failed = null;
+    if (ended || paused || busy || rec || turn || !SRClass) return;
+    const t = { committed: '', current: '', timer: null, heard: false, lang: nextLang };
+    turn = t;
     setMood('listening');
-    status.textContent = nextLang === 'ro' ? '🎤 Te ascult în ROMÂNĂ… spune ce vrei să zici' : '🎤 Te ascult… vorbește în italiană';
+    status.textContent = t.lang === 'ro' ? '🎤 Te ascult în ROMÂNĂ… spune ce vrei să zici' : '🎤 Te ascult… vorbește în italiană';
     you.textContent = '';
-    r.onresult = (e) => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
-        else interim += e.results[i][0].transcript;
-      }
-      you.textContent = `🗣️ ${(finalText + ' ' + interim).trim()}`;
+    const fullText = () => `${t.committed} ${t.current}`.replace(/\s+/g, ' ').trim();
+
+    const finish = () => {
+      if (turn !== t) return;
+      const text = fullText();
+      stopRec();
+      if (!text) { listenNow(); return; }
+      silentRounds = 0;
+      setRoMode(false);
+      send(text, t.lang === 'ro' ? 'RO' : 'IT');
     };
-    r.onerror = (e) => { failed = e.error; };
-    r.onend = () => {
-      if (rec !== r) return; // oprită de noi
-      rec = null;
-      if (ended) return;
-      const text = finalText.trim();
-      if (text) {
-        silentRounds = 0;
-        const tag = nextLang === 'ro' ? 'RO' : 'IT';
-        setRoMode(false);
-        send(text, tag);
-        return;
-      }
-      if (failed === 'not-allowed' || failed === 'service-not-allowed') {
-        pause('Microfonul nu e permis. Apasă pe 🔒 lângă adresă și permite microfonul, sau scrie cu ⌨️.');
-        return;
-      }
-      if (failed === 'network') {
-        pause('Recunoașterea vocii are nevoie de internet pe acest telefon. Verifică conexiunea, apoi apasă ▶.');
-        return;
-      }
-      silentRounds++;
-      if (silentRounds >= 4) { pause('Nu te-am auzit de ceva vreme. Apasă ▶ când vrei să continui.'); return; }
-      setTimeout(listenNow, 250);
+    t.finish = finish;
+    const arm = () => { clearTimeout(t.timer); t.timer = setTimeout(finish, st.wait * 1000); };
+
+    const session = () => {
+      if (turn !== t || ended || paused) return;
+      const r = new SRClass();
+      r.lang = t.lang === 'ro' ? 'ro-RO' : lang.tts;
+      r.interimResults = true;
+      r.continuous = true;
+      r.maxAlternatives = 1;
+      const isLocal = (t.lang === 'ro' ? localRo : localIt) === 'available';
+      if (isLocal) { try { r.processLocally = true; } catch { /* ignorăm */ } }
+      rec = r;
+      let failed = null;
+      r.onresult = (e) => {
+        if (turn !== t) return;
+        const pieces = [];
+        for (let i = 0; i < e.results.length; i++) pieces.push(e.results[i][0].transcript);
+        t.current = joinPieces(pieces);
+        const txt = fullText();
+        if (txt) {
+          t.heard = true;
+          you.textContent = `🗣️ ${txt}`;
+          $('doneBtn').hidden = false;
+          arm(); // ai vorbit: pornim din nou numărătoarea de liniște
+        }
+      };
+      r.onerror = (e) => { failed = e.error; };
+      r.onend = () => {
+        if (rec !== r || turn !== t) return;
+        rec = null;
+        if (ended) return;
+        t.committed = fullText();
+        t.current = '';
+        if (failed === 'not-allowed' || failed === 'service-not-allowed') {
+          pause('Microfonul nu e permis. Apasă pe 🔒 lângă adresă și permite microfonul, sau scrie cu ⌨️.');
+          return;
+        }
+        if (failed === 'network') {
+          pause('Recunoașterea vocii are nevoie de internet pe acest telefon. Verifică conexiunea, apoi apasă ▶.');
+          return;
+        }
+        if (!t.heard) {
+          silentRounds++;
+          if (silentRounds >= 4) { stopRec(); pause('Nu te-am auzit de ceva vreme. Apasă ▶ când vrei să continui.'); return; }
+        }
+        // telefonul s-a oprit singur (de obicei la o pauză): repornim și așteptăm restul frazei
+        setTimeout(session, 120);
+      };
+      try { r.start(); } catch { rec = null; setTimeout(session, 500); }
     };
-    try { r.start(); } catch { rec = null; setTimeout(listenNow, 500); }
+    session();
   }
 
   function pause(msg) {
@@ -683,6 +737,7 @@ async function viewAiCall(lang) {
 
   /* --- butoane --- */
   $('accept').onclick = () => {
+    releaseScreen = keepScreenOn();
     ring.stop();
     $('ring').hidden = true;
     $('ui').hidden = false;
@@ -698,6 +753,7 @@ async function viewAiCall(lang) {
   };
   $('decline').onclick = () => { runCleanup(); go(back); };
   $('hangBtn').onclick = endCall;
+  $('doneBtn').onclick = () => { if (turn?.finish) turn.finish(); };
   $('pauseBtn').onclick = togglePause;
   $('roBtn').onclick = () => {
     const on = nextLang !== 'ro';
