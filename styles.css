@@ -352,3 +352,11 @@ main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe
 /* buton „Gata, am terminat” în apelul AI */
 .done-btn { display: block; margin: 6px auto 0; background: #22c55e; color: #fff; border: none; }
 .done-btn[hidden] { display: none; }
+
+/* verificarea textului auzit, înainte de trimitere */
+.check-box { margin: 8px 0; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.92); color: #222; }
+.check-box[hidden] { display: none; }
+.check-box .ai-input { width: 100%; margin: 6px 0; }
+.check-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.check-row { gap: 8px; align-items: flex-start; margin-top: 8px; }
+.check-row input { width: 20px; height: 20px; flex: none; }

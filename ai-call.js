@@ -48,6 +48,7 @@ function aiSettings() {
     topic: s.topic || 'Ne cunoaștem',
     rate: Number(s.rate) || 0.9,
     wait: Number(s.wait) || 2.5,
+    check: s.check === true,
     showRo: s.showRo !== false
   };
 }
@@ -119,7 +120,9 @@ Learner level: ${lvl.prompt}
 Starting topic: "${st.topic}" (written in Romanian; if it says "anything", pick an easy everyday topic yourself).
 
 How the call works:
-- Everything the learner says reaches you as text from the phone's speech recognition, so expect missing punctuation and misheard words. Guess what they meant; never comment on spelling or punctuation.
+- Everything the learner says reaches you as text from the phone's speech recognition, so expect missing punctuation and misheard words. The recognizer is tuned for native Italian speakers and the learner is a Romanian beginner, so it often turns their words into similar-sounding Italian words or nonsense. Always work out the most likely meaning from the sound of the words and the context of the conversation, and answer that. Sometimes the message also lists other guesses the phone made: use them too. Never comment on spelling or punctuation.
+- If a word was clearly misheard because of pronunciation (for example "cane" instead of "come"), you may use SFAT to explain in Romanian, briefly, how to pronounce it, writing the sound the Romanian way (for example: "ci" se citește „ci”, "che" se citește „che”, "gli" ca „li” moale). Do this at most once every few turns, not every time.
+- If you really cannot guess what they meant, say so kindly in simple Italian and ask them to repeat, or offer two simple options to choose from.
 - Each learner message starts with a tag: [IT] = spoken in Italian, [RO] = spoken in Romanian (they got stuck and are asking for help), [SCRIS] = typed.
 - Your words are read aloud by a phone voice, so write plain spoken Italian: no emojis, no lists, no markdown, no parentheses.
 
@@ -282,6 +285,7 @@ async function viewAiSetup(lang) {
           <b id="waitVal">${st.wait} s</b>
         </div>
         <div class="note">Dacă te oprești să te gândești între cuvinte, ${esc(ch.name)} așteaptă atâtea secunde de liniște înainte să considere că ai terminat. Dacă te întrerupe, mărește. Poți trimite și mai repede, cu butonul „➤ Gata”.</div>
+        <label class="ai-row check-row"><input type="checkbox" id="check" ${st.check ? 'checked' : ''}> <span>Vreau să văd și să corectez ce a auzit telefonul înainte să trimit</span></label>
       </div>
 
       <div class="ai-box spent">
@@ -326,6 +330,8 @@ async function viewAiSetup(lang) {
     const wait = document.getElementById('wait');
     wait.oninput = () => { document.getElementById('waitVal').textContent = `${wait.value} s`; };
     wait.onchange = () => { st.wait = Number(wait.value); saveAiSettings(st); };
+    const chk = document.getElementById('check');
+    chk.onchange = () => { st.check = chk.checked; saveAiSettings(st); };
     const rate = document.getElementById('rate');
     rate.onchange = () => { st.rate = Number(rate.value); saveAiSettings(st); };
     document.getElementById('tryVoice').onclick = () => {
@@ -427,6 +433,14 @@ async function viewAiCall(lang) {
         <div class="tip" id="tip" hidden></div>
         <div class="you" id="you"></div>
         <button class="btn small done-btn" id="doneBtn" hidden>➤ Gata, am terminat</button>
+        <form class="check-box" id="checkBox" hidden autocomplete="off">
+          <div class="note">Asta a auzit telefonul. Corectează dacă e greșit:</div>
+          <input id="checkInput" class="ai-input" type="text" autocomplete="off" spellcheck="false" enterkeyhint="send">
+          <div class="check-btns">
+            <button type="button" class="btn small" id="checkAgain">🎤 Spun din nou</button>
+            <button class="btn small primary" id="checkSend">➤ Trimite</button>
+          </div>
+        </form>
         <div class="status" id="status"></div>
         <form class="type-form" id="typeForm" hidden autocomplete="off">
           <input id="typeInput" type="text" placeholder="Scrie în italiană sau în română…" autocomplete="off" spellcheck="false" enterkeyhint="send">
@@ -525,7 +539,7 @@ async function viewAiCall(lang) {
 
   function listenNow() {
     if (ended || paused || busy || rec || turn || !SRClass) return;
-    const t = { committed: '', current: '', timer: null, heard: false, lang: nextLang };
+    const t = { committed: '', current: '', committedAlt: '', currentAlt: '', timer: null, heard: false, lang: nextLang };
     turn = t;
     setMood('listening');
     status.textContent = t.lang === 'ro' ? '🎤 Te ascult în ROMÂNĂ… spune ce vrei să zici' : '🎤 Te ascult… vorbește în italiană';
@@ -535,11 +549,15 @@ async function viewAiCall(lang) {
     const finish = () => {
       if (turn !== t) return;
       const text = fullText();
+      const alt = `${t.committedAlt} ${t.currentAlt}`.replace(/\s+/g, ' ').trim();
       stopRec();
       if (!text) { listenNow(); return; }
       silentRounds = 0;
+      const tag = t.lang === 'ro' ? 'RO' : 'IT';
       setRoMode(false);
-      send(text, t.lang === 'ro' ? 'RO' : 'IT');
+      const extra = alt && alt.toLowerCase() !== text.toLowerCase() ? alt : '';
+      if (st.check) { askCheck(text, tag, extra); return; }
+      send(text, tag, false, extra);
     };
     t.finish = finish;
     const arm = () => { clearTimeout(t.timer); t.timer = setTimeout(finish, st.wait * 1000); };
@@ -550,7 +568,7 @@ async function viewAiCall(lang) {
       r.lang = t.lang === 'ro' ? 'ro-RO' : lang.tts;
       r.interimResults = true;
       r.continuous = true;
-      r.maxAlternatives = 1;
+      r.maxAlternatives = 3;
       const isLocal = (t.lang === 'ro' ? localRo : localIt) === 'available';
       if (isLocal) { try { r.processLocally = true; } catch { /* ignorăm */ } }
       rec = r;
@@ -558,8 +576,13 @@ async function viewAiCall(lang) {
       r.onresult = (e) => {
         if (turn !== t) return;
         const pieces = [];
-        for (let i = 0; i < e.results.length; i++) pieces.push(e.results[i][0].transcript);
+        const alts = [];
+        for (let i = 0; i < e.results.length; i++) {
+          pieces.push(e.results[i][0].transcript);
+          alts.push((e.results[i][1] || e.results[i][0]).transcript);
+        }
         t.current = joinPieces(pieces);
+        t.currentAlt = joinPieces(alts);
         const txt = fullText();
         if (txt) {
           t.heard = true;
@@ -574,7 +597,9 @@ async function viewAiCall(lang) {
         rec = null;
         if (ended) return;
         t.committed = fullText();
+        t.committedAlt = `${t.committedAlt} ${t.currentAlt}`.trim();
         t.current = '';
+        t.currentAlt = '';
         if (failed === 'not-allowed' || failed === 'service-not-allowed') {
           pause('Microfonul nu e permis. Apasă pe 🔒 lângă adresă și permite microfonul, sau scrie cu ⌨️.');
           return;
@@ -595,6 +620,20 @@ async function viewAiCall(lang) {
     session();
   }
 
+  /* --- verifici textul înainte să plece (opțional) --- */
+  let checkTag = 'IT';
+  function askCheck(text, tag, alt) {
+    checkTag = tag;
+    setMood(null);
+    status.textContent = '';
+    you.textContent = '';
+    $('checkBox').hidden = false;
+    $('checkInput').value = text;
+    $('checkInput').dataset.orig = text;
+    $('checkInput').dataset.alt = alt || '';
+  }
+  function hideCheck() { $('checkBox').hidden = true; }
+
   function pause(msg) {
     paused = true;
     stopRec();
@@ -613,12 +652,13 @@ async function viewAiCall(lang) {
   }
 
   /* --- trimitem la AI --- */
-  async function send(text, tag, retry = false) {
+  async function send(text, tag, retry = false, alt = '') {
     if (ended) return;
     stopRec();
+    hideCheck();
     busy = true;
     if (!retry) {
-      messages.push({ role: 'user', content: `[${tag}] ${text}` });
+      messages.push({ role: 'user', content: `[${tag}] ${text}${alt ? `\n(the phone also heard: "${alt}")` : ''}` });
       log.push({ who: 'tu', text, tag });
       you.textContent = `${tag === 'RO' ? '🇷🇴' : '🗣️'} ${text}`;
     }
@@ -754,6 +794,19 @@ async function viewAiCall(lang) {
   $('decline').onclick = () => { runCleanup(); go(back); };
   $('hangBtn').onclick = endCall;
   $('doneBtn').onclick = () => { if (turn?.finish) turn.finish(); };
+  $('checkBox').onsubmit = (e) => {
+    e.preventDefault();
+    const inp = $('checkInput');
+    const v = inp.value.trim();
+    if (!v || busy) return;
+    const edited = v !== inp.dataset.orig;
+    send(v, edited ? 'SCRIS' : checkTag, false, edited ? '' : inp.dataset.alt);
+  };
+  $('checkAgain').onclick = () => {
+    hideCheck();
+    if (checkTag === 'RO') setRoMode(true);
+    listenNow();
+  };
   $('pauseBtn').onclick = togglePause;
   $('roBtn').onclick = () => {
     const on = nextLang !== 'ro';
