@@ -1,0 +1,753 @@
+'use strict';
+
+/* =========================================================================
+   Conversație liberă cu Giulia, prin AI (Claude, de la Anthropic).
+   - Cheia ta API stă DOAR pe acest telefon (localStorage) și pleacă doar
+     spre api.anthropic.com. Nu e niciodată în cod sau pe GitHub.
+   - Vocea (ce spune Giulia) și ascultarea (ce spui tu) le face telefonul,
+     cu Web Speech API. La AI pleacă doar textul.
+   - Fără buton de înregistrare: după ce Giulia termină, aplicația te ascultă
+     singură; când taci, trimite ce ai spus.
+   - Costul se calculează din „usage” (jetoanele raportate de API) × prețul
+     modelului ales și se vede în timp real.
+   Rute: #/it/apel-ai        -> setări (cheie, model, nivel, subiect, voce)
+         #/it/apel-ai/suna   -> apelul
+   Folosește din call.js: avatarSVG, makeMouth, makeRingtone, voiceFor,
+   activeCleanup, runCleanup. Din app.js: app, esc, setHeader, go, viewError.
+   ========================================================================= */
+
+const AI_KEY = 'limbi-ai-cheie';
+const AI_SETTINGS = 'limbi-ai-setari';
+const AI_SPENT = 'limbi-ai-cheltuit';
+const API_URL = 'https://api.anthropic.com/v1';
+const API_VERSION = '2026-10-21';
+
+// Prețuri în dolari pe 1 milion de jetoane (intrare / ieșire), noiembrie 2026.
+// Memoria cache: scriere ×1.25, citire ×0.1 din prețul de intrare.
+const AI_MODELS = {
+  'claude-haiku-5-5': { name: 'Haiku 5.5', tag: 'Cel mai ieftin · recomandat', in: 0.10, out: 0.50, est: '≈ 1–2 cenți la 10 minute' },
+  'claude-sonnet-5-5': { name: 'Sonnet 5.5', tag: 'Mai fin, mai natural', in: 2, out: 10, est: '≈ 10–25 cenți la 10 minute' },
+  'claude-opus-5-5': { name: 'Opus 5.5', tag: 'Cel mai deștept, cel mai scump', in: 4, out: 20, est: '≈ 20–50 cenți la 10 minute' }
+};
+
+const AI_LEVELS = {
+  a1: { name: 'Începător', icon: '🌱', desc: 'Propoziții foarte scurte, cuvinte de bază, rar.', prompt: 'A1 (absolute beginner): 1-2 very short sentences, max about 8 words each, present tense only, the most common everyday words, one simple question at a time.' },
+  a2: { name: 'Ușor', icon: '🟢', desc: 'Fraze simple despre viața de zi cu zi.', prompt: 'A2 (elementary): 1-2 short simple sentences, present tense plus passato prossimo, common vocabulary, simple questions.' },
+  b1: { name: 'Mediu', icon: '🟡', desc: 'Conversație normală, ritm obișnuit.', prompt: 'B1 (intermediate): 2-3 natural sentences, all common tenses, everyday idioms are fine, ask open questions.' },
+  b2: { name: 'Avansat', icon: '🔴', desc: 'Ca între prieteni italieni.', prompt: 'B2 (upper intermediate): natural conversational Italian as between friends, 2-3 sentences, idioms and colloquial expressions welcome.' }
+};
+
+const AI_TOPICS = ['Ne cunoaștem', 'La cafenea', 'Familia mea', 'Vacanța', 'Cumpărături', 'Mâncarea italiană', 'La doctor', 'Munca mea', 'Orice, alege tu'];
+
+function aiSettings() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(AI_SETTINGS)) || {}; } catch { /* ignorăm */ }
+  return {
+    model: AI_MODELS[s.model] ? s.model : 'claude-haiku-5-5',
+    level: AI_LEVELS[s.level] ? s.level : 'a1',
+    topic: s.topic || 'Ne cunoaștem',
+    rate: Number(s.rate) || 0.9,
+    showRo: s.showRo !== false
+  };
+}
+function saveAiSettings(s) { localStorage.setItem(AI_SETTINGS, JSON.stringify(s)); }
+const getKey = () => localStorage.getItem(AI_KEY) || '';
+const getSpent = () => Number(localStorage.getItem(AI_SPENT)) || 0;
+const addSpent = (usd) => localStorage.setItem(AI_SPENT, String(getSpent() + usd));
+const money = (usd) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`;
+
+// Vocea aleasă se ține minte pe limbă (o folosește și restul aplicației).
+const VOICE_PREF = (base) => `limbi-voce-${base}`;
+
+/* ---------- costul unui răspuns ---------- */
+function costOf(model, usage) {
+  const p = AI_MODELS[model];
+  if (!p || !usage) return 0;
+  const M = 1e6;
+  return ((usage.input_tokens || 0) * p.in
+    + (usage.cache_creation_input_tokens || 0) * p.in * 1.25
+    + (usage.cache_read_input_tokens || 0) * p.in * 0.1
+    + (usage.output_tokens || 0) * p.out) / M;
+}
+
+/* ---------- apelul către Claude (fetch simplu: aplicația nu are build/npm) ---------- */
+function apiHeaders(key) {
+  return {
+    'content-type': 'application/json',
+    'x-api-key': key,
+    'anthropic-version': API_VERSION,
+    // Necesar ca browserul să poată vorbi direct cu API-ul. Cheia rămâne pe telefonul tău.
+    'anthropic-dangerous-direct-browser-access': 'true'
+  };
+}
+
+class AiError extends Error {
+  constructor(kind, msg) { super(msg); this.kind = kind; }
+}
+
+async function apiCall(path, key, body) {
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { ...apiHeaders(key), ...(body?.__beta ? { 'anthropic-beta': body.__beta } : {}) },
+      body: body ? JSON.stringify({ ...body, __beta: undefined }) : undefined
+    });
+  } catch {
+    throw new AiError('net', 'Nu am internet sau serverul nu răspunde.');
+  }
+  let data = null;
+  try { data = await res.json(); } catch { /* ignorăm */ }
+  if (!res.ok) {
+    const msg = data?.error?.message || '';
+    if (res.status === 401) throw new AiError('key', 'Cheia API nu e bună (sau a fost ștearsă în consolă).');
+    if (res.status === 403) throw new AiError('key', 'Cheia nu are voie să folosească acest model.');
+    if (res.status === 429) throw new AiError('busy', 'Prea multe cereri deodată. Încerc din nou…');
+    if (res.status === 529 || res.status >= 500) throw new AiError('busy', 'Serverele Anthropic sunt ocupate. Încerc din nou…');
+    if (/credit balance/i.test(msg)) throw new AiError('credit', 'Nu mai ai credit în contul Anthropic. Adaugă din consolă, la Billing.');
+    throw new AiError('other', `Eroare ${res.status}: ${msg || 'necunoscută'}`);
+  }
+  return data;
+}
+
+function systemPrompt(st, ch) {
+  const lvl = AI_LEVELS[st.level];
+  return `You are ${ch.name}, a warm, cheerful Italian woman from ${ch.city}, on a video call with a Romanian adult who is learning Italian. You are their conversation partner and patient tutor.
+
+Learner level: ${lvl.prompt}
+Starting topic: "${st.topic}" (written in Romanian; if it says "anything", pick an easy everyday topic yourself).
+
+How the call works:
+- Everything the learner says reaches you as text from the phone's speech recognition, so expect missing punctuation and misheard words. Guess what they meant; never comment on spelling or punctuation.
+- Each learner message starts with a tag: [IT] = spoken in Italian, [RO] = spoken in Romanian (they got stuck and are asking for help), [SCRIS] = typed.
+- Your words are read aloud by a phone voice, so write plain spoken Italian: no emojis, no lists, no markdown, no parentheses.
+
+Your reply ALWAYS has exactly this format, each part on its own line:
+IT: what you say aloud, in Italian, adapted to the learner's level
+RO: a natural Romanian translation of your IT line
+SFAT: optional, in Romanian, short: a gentle correction of a real grammar/vocabulary mistake the learner just made (show the correct Italian), or the help they asked for. Leave this line out when there is nothing useful to say.
+RITM: optional, only when the learner asks you to speak slower or faster: write lent, normal or rapid.
+
+Rules:
+- Keep the conversation going: usually end your IT line with one simple question related to what they said.
+- When the message is [RO]: the learner does not know how to say something. In SFAT explain in Romanian how to say it, giving the exact Italian sentence they can repeat. In IT encourage them, in simple Italian, to say it to you now. If they asked a question about Italian (a word, a meaning, grammar), answer it in SFAT in Romanian, and keep IT short.
+- If they say they did not understand (in any language), repeat your idea in IT with simpler, fewer words.
+- If they ask, in either language, to change topic or to make it easier or harder, do it right away and keep the new setting.
+- Correct only mistakes that matter, at most one per turn, kindly. Praise real progress now and then.
+- Stay in character as ${ch.name}; you may invent small details about your life in ${ch.city}.`;
+}
+
+function parseReply(text) {
+  const out = { it: '', ro: '', tip: '', rate: '' };
+  const lines = String(text || '').split('\n');
+  let cur = null;
+  for (const raw of lines) {
+    const line = raw.trim();
+    const m = line.match(/^(IT|RO|SFAT|RITM)\s*:\s*(.*)$/i);
+    if (m) {
+      cur = { IT: 'it', RO: 'ro', SFAT: 'tip', RITM: 'rate' }[m[1].toUpperCase()];
+      out[cur] = m[2];
+    } else if (cur && line) {
+      out[cur] += ` ${line}`;
+    }
+  }
+  if (!out.it) out.it = String(text || '').replace(/^(RO|SFAT|RITM)\s*:.*$/gim, '').trim();
+  out.it = out.it.replace(/[*_#]/g, '').trim();
+  return out;
+}
+
+// Ce trimitem pentru fiecare model ca să răspundă repede (conversație, nu probleme grele).
+function modelParams(model) {
+  if (model === 'claude-haiku-5-5') {
+    return { thinking: { type: 'disabled' }, output_config: { effort: 'low' } };
+  }
+  // Sonnet / Opus 5.5: gândirea nu se poate opri; efort mic = rapid și ieftin.
+  // „fallbacks: default”: dacă un filtru de siguranță refuză, serverul încearcă alt model.
+  return { output_config: { effort: 'low' }, fallbacks: 'default', __beta: 'server-side-fallback-2026-07-01' };
+}
+
+/* ---------- recunoaștere vocală pe telefon (fără server), unde se poate ---------- */
+const SRClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+async function localSpeechStatus(code) {
+  if (!SRClass) return 'none';
+  try {
+    if (typeof SRClass.available === 'function') return await SRClass.available({ langs: [code], processLocally: true });
+    if (typeof SRClass.availableOnDevice === 'function') return await SRClass.availableOnDevice(code);
+  } catch { /* ignorăm */ }
+  return 'unsupported';
+}
+async function installLocalSpeech(code) {
+  try {
+    if (typeof SRClass.install === 'function') return await SRClass.install({ langs: [code], processLocally: true });
+    if (typeof SRClass.installOnDevice === 'function') return await SRClass.installOnDevice(code);
+  } catch { /* ignorăm */ }
+  return false;
+}
+const localStatusText = {
+  available: '✅ pe telefon (vocea ta nu pleacă nicăieri)',
+  downloadable: '⬇️ se poate descărca pe telefon',
+  downloading: '⏳ se descarcă…',
+  unavailable: '☁️ prin serviciul Google (telefonul nu are pachet local pentru limba asta)',
+  unsupported: '☁️ prin serviciul Google (Chrome-ul tău nu are încă recunoaștere locală)',
+  none: '❌ browserul nu te poate asculta, folosește Google Chrome'
+};
+
+/* ---------- ecran: setări ---------- */
+async function viewAiSetup(lang) {
+  setHeader('🤖 Conversație cu AI', `#/${lang.code}`);
+  const data = await getCall(lang);
+  const ch = data?.character || { name: 'Giulia', city: 'Roma' };
+  const st = aiSettings();
+  const base = lang.tts.slice(0, 2).toLowerCase();
+
+  async function render() {
+    const key = getKey();
+    const allVoices = ('speechSynthesis' in window) ? speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base)) : [];
+    const chosen = localStorage.getItem(VOICE_PREF(base)) || '';
+    app.innerHTML = `
+      <div class="call-hero">
+        <div class="hero-face">${avatarSVG()}</div>
+        <div>
+          <div class="word">${esc(ch.name)} · cu AI ${esc(lang.flag)}</div>
+          <div class="note">Vorbești liber, despre ce vrei. Te ascultă singură, fără butoane. Când te blochezi, îi spui în română.</div>
+        </div>
+      </div>
+
+      <p class="section-title">1. Cheia ta Anthropic</p>
+      ${key ? `
+        <div class="ai-box ok">
+          <div>🔑 Cheie salvată pe acest telefon: <b>${esc(key.slice(0, 10))}…${esc(key.slice(-4))}</b></div>
+          <div class="ai-row">
+            <button class="btn small" id="testKey">Verifică</button>
+            <button class="btn small ghost" id="delKey">Șterge cheia</button>
+          </div>
+          <div class="note" id="keyMsg"></div>
+        </div>` : `
+        <form class="ai-box" id="keyForm" autocomplete="off">
+          <div class="note">Lipește aici cheia API (începe cu <b>sk-ant-</b>). O faci pe <b>platform.claude.com</b> → API keys. Rămâne doar pe telefonul acesta.</div>
+          <div class="ai-row">
+            <input id="keyInput" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+            <button class="btn small primary">Salvează</button>
+          </div>
+          <div class="note" id="keyMsg"></div>
+        </form>`}
+
+      <p class="section-title">2. Modelul AI</p>
+      <div class="list">
+        ${Object.entries(AI_MODELS).map(([id, m]) => `
+          <button class="word-row model-row ${id === st.model ? 'active' : ''}" data-model="${id}">
+            <div class="word-main">
+              <div class="word">${id === st.model ? '◉' : '○'} ${esc(m.name)} <small class="tag">${esc(m.tag)}</small></div>
+              <div class="note">$${m.in} / $${m.out} pe milion de jetoane · ${esc(m.est)}</div>
+            </div>
+          </button>`).join('')}
+      </div>
+
+      <p class="section-title">3. Nivelul</p>
+      <div class="levels four">
+        ${Object.entries(AI_LEVELS).map(([k, l]) => `
+          <button class="level-btn ${k === st.level ? 'active' : ''}" data-level="${k}">${l.icon}<br>${l.name}</button>`).join('')}
+      </div>
+      <p class="level-desc">${esc(AI_LEVELS[st.level].desc)} Poți schimba oricând și în apel: „vorbește mai simplu”.</p>
+
+      <p class="section-title">4. Despre ce vorbiți</p>
+      <input class="ai-input" id="topic" type="text" value="${esc(st.topic)}" placeholder="ex. vacanța mea la mare">
+      <div class="topic-chips">
+        ${AI_TOPICS.map((t) => `<button class="chip-light ${t === st.topic ? 'active' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('')}
+      </div>
+
+      <p class="section-title">5. Vocea lui ${esc(ch.name)}</p>
+      ${allVoices.length ? `
+        <select class="ai-input" id="voice">
+          <option value="">Automat (prima voce italiană)</option>
+          ${allVoices.map((v) => `<option value="${esc(v.name)}" ${v.name === chosen ? 'selected' : ''}>${esc(v.name)}${v.localService ? ' · pe telefon' : ' · online'}</option>`).join('')}
+        </select>` : '<p class="note">Telefonul nu are voci italiene instalate (Setări → Text în vorbire → instalează italiana).</p>'}
+      <div class="ai-row rate-row">
+        <span>🐢</span><input id="rate" type="range" min="0.6" max="1.2" step="0.05" value="${st.rate}"><span>🐇</span>
+        <button class="btn small" id="tryVoice">🔊 Probă</button>
+      </div>
+
+      <p class="section-title">6. Cum te ascultă</p>
+      <div class="ai-box">
+        <div>🇮🇹 italiană: <span id="srIt">se verifică…</span></div>
+        <div>🇷🇴 română: <span id="srRo">se verifică…</span></div>
+        <button class="btn small" id="srInstall" hidden>⬇️ Descarcă pe telefon</button>
+        <div class="note">La AI pleacă doar textul, niciodată sunetul.</div>
+      </div>
+
+      <div class="ai-box spent">
+        <div>💰 Cheltuit până acum cu AI: <b>${money(getSpent())}</b></div>
+        <button class="link-btn" id="resetSpent">pune la zero</button>
+      </div>
+
+      <button class="btn primary big-btn" id="callBtn" ${key ? '' : 'disabled'}>📞 Sun-o pe ${esc(ch.name)}</button>
+      ${key ? '' : '<p class="footer-note">Pune întâi cheia, la pasul 1.</p>'}
+      <p class="footer-note">Sfat: în consola Anthropic, la <b>Limits</b>, pune o limită lunară (de ex. 5 $), ca să nu ai surprize.</p>`;
+
+    // cheia
+    const kf = document.getElementById('keyForm');
+    if (kf) kf.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = document.getElementById('keyInput').value.trim();
+      const msg = document.getElementById('keyMsg');
+      if (!/^sk-ant-/.test(v)) { msg.textContent = 'Cheia trebuie să înceapă cu sk-ant-'; return; }
+      msg.textContent = 'Verific cheia…';
+      try {
+        await apiCall('/models?limit=1', v);
+        localStorage.setItem(AI_KEY, v);
+        render();
+      } catch (err) { msg.textContent = `❌ ${err.message}`; }
+    };
+    const tk = document.getElementById('testKey');
+    if (tk) tk.onclick = async () => {
+      const msg = document.getElementById('keyMsg');
+      msg.textContent = 'Verific…';
+      try { await apiCall('/models?limit=1', getKey()); msg.textContent = '✅ Cheia merge. (Verificarea e gratuită.)'; } catch (err) { msg.textContent = `❌ ${err.message}`; }
+    };
+    const dk = document.getElementById('delKey');
+    if (dk) dk.onclick = () => { if (confirm('Ștergi cheia de pe acest telefon?')) { localStorage.removeItem(AI_KEY); render(); } };
+
+    app.querySelectorAll('[data-model]').forEach((b) => { b.onclick = () => { st.model = b.dataset.model; saveAiSettings(st); render(); }; });
+    app.querySelectorAll('[data-level]').forEach((b) => { b.onclick = () => { st.level = b.dataset.level; saveAiSettings(st); render(); }; });
+    app.querySelectorAll('[data-topic]').forEach((b) => { b.onclick = () => { st.topic = b.dataset.topic; saveAiSettings(st); render(); }; });
+    const topic = document.getElementById('topic');
+    topic.onchange = () => { st.topic = topic.value.trim() || 'Orice, alege tu'; saveAiSettings(st); };
+    const voice = document.getElementById('voice');
+    if (voice) voice.onchange = () => { localStorage.setItem(VOICE_PREF(base), voice.value); };
+    const rate = document.getElementById('rate');
+    rate.onchange = () => { st.rate = Number(rate.value); saveAiSettings(st); };
+    document.getElementById('tryVoice').onclick = () => {
+      st.rate = Number(rate.value); saveAiSettings(st);
+      speechSynthesis.cancel();
+      sayAsync(`Ciao! Sono ${ch.name}. Come stai oggi?`, lang.tts, st.rate);
+    };
+    document.getElementById('resetSpent').onclick = () => { if (confirm('Pui contorul de cheltuieli la zero? (Nu schimbă nimic în contul Anthropic.)')) { localStorage.setItem(AI_SPENT, '0'); render(); } };
+    document.getElementById('callBtn').onclick = () => {
+      st.topic = topic.value.trim() || 'Orice, alege tu'; saveAiSettings(st);
+      go(`#/${lang.code}/apel-ai/suna`);
+    };
+
+    // recunoașterea locală
+    const [it, ro] = await Promise.all([localSpeechStatus(lang.tts), localSpeechStatus('ro-RO')]);
+    const sIt = document.getElementById('srIt');
+    if (!sIt) return;
+    sIt.textContent = localStatusText[it] || it;
+    document.getElementById('srRo').textContent = localStatusText[ro] || ro;
+    const inst = document.getElementById('srInstall');
+    if (it === 'downloadable' || ro === 'downloadable') {
+      inst.hidden = false;
+      inst.onclick = async () => {
+        inst.disabled = true; inst.textContent = '⏳ Se descarcă…';
+        if (it === 'downloadable') await installLocalSpeech(lang.tts);
+        if (ro === 'downloadable') await installLocalSpeech('ro-RO');
+        render();
+      };
+    }
+  }
+  render();
+  if ('speechSynthesis' in window && !speechSynthesis.getVoices().length) {
+    speechSynthesis.addEventListener('voiceschanged', () => { if (location.hash.endsWith('/apel-ai')) render(); }, { once: true });
+  }
+}
+
+/* ---------- ecran: apelul cu AI ---------- */
+async function viewAiCall(lang) {
+  const key = getKey();
+  const back = `#/${lang.code}/apel-ai`;
+  if (!key) { go(back); return; }
+  const data = await getCall(lang);
+  const ch = data?.character || { name: 'Giulia', city: 'Roma' };
+  const st = aiSettings();
+  const model = AI_MODELS[st.model];
+  const lvl = AI_LEVELS[st.level];
+  setHeader(`🤖 ${ch.name}`, back);
+
+  const system = systemPrompt(st, ch);
+  const messages = [];
+  const log = []; // pentru rezumat
+  let callCost = 0;
+  let turns = 0;
+  let ended = false;
+  let paused = false;
+  let busy = false;      // așteptăm AI sau vorbește Giulia
+  let rec = null;        // recunoașterea pornită acum
+  let nextLang = 'it';   // în ce limbă te ascultă data viitoare
+  let silentRounds = 0;
+  let rateMul = 1;
+  let started = 0;
+  let clock = null;
+  let camStream = null;
+  let lastLine = { it: '', ro: '', tip: '' };
+  let showRo = st.showRo;
+  let pending = null;    // ultimul mesaj netrimis (după o eroare)
+  const localIt = await localSpeechStatus(lang.tts);
+  const localRo = await localSpeechStatus('ro-RO');
+
+  app.innerHTML = `
+    <div class="call" id="call">
+      <div class="call-top">
+        <div>
+          <div class="call-name">${esc(ch.name)} <small class="ai-badge">AI · ${esc(model.name)}</small></div>
+          <div class="call-sub">📍 ${esc(ch.city)} · <span id="clock">te sună…</span></div>
+        </div>
+        <div class="top-right">
+          <div class="cost-pill" id="cost" title="Cât a costat apelul până acum">💰 $0.0000</div>
+          <button class="cam-btn" id="camBtn" aria-label="Pornește camera">📷</button>
+        </div>
+      </div>
+      <div class="call-stage">
+        <div class="avatar-wrap ringing" id="face">${avatarSVG()}</div>
+        <div class="pip" id="pip"><video id="cam" autoplay playsinline muted></video><span>🙂<br>Tu</span></div>
+        <div class="level-chip">${lvl.icon} ${esc(lvl.name)} · ${esc(st.topic)}</div>
+      </div>
+
+      <div class="ring" id="ring">
+        <p class="ring-title">${esc(ch.name)} te sună…</p>
+        <p class="ring-scene">Conversație liberă · ${esc(st.topic)}</p>
+        <div class="ring-btns">
+          <div><button class="round red" id="decline" aria-label="Respinge">📞</button><span>Respinge</span></div>
+          <div><button class="round green" id="accept" aria-label="Răspunde">📞</button><span>Răspunde</span></div>
+        </div>
+      </div>
+
+      <div class="call-ui" id="ui" hidden>
+        <div class="subs" id="subs"></div>
+        <div class="tip" id="tip" hidden></div>
+        <div class="you" id="you"></div>
+        <div class="status" id="status"></div>
+        <form class="type-form" id="typeForm" hidden autocomplete="off">
+          <input id="typeInput" type="text" placeholder="Scrie în italiană sau în română…" autocomplete="off" spellcheck="false" enterkeyhint="send">
+          <button class="send" aria-label="Trimite">➤</button>
+        </form>
+        <div class="controls">
+          <button class="ctl" id="roBtn"><span>🇷🇴</span>Întreb în RO</button>
+          <button class="ctl" id="repeatBtn"><span>🔁</span>Repetă</button>
+          <button class="ctl mic-ctl" id="pauseBtn" aria-label="Pauză">⏸</button>
+          <button class="ctl" id="typeBtn"><span>⌨️</span>Scrie</button>
+          <button class="ctl hang" id="hangBtn"><span>📞</span>Închide</button>
+        </div>
+      </div>
+    </div>`;
+
+  const $ = (id) => document.getElementById(id);
+  const face = $('face');
+  const mouth = makeMouth(face);
+  const ring = makeRingtone();
+  const status = $('status');
+  const you = $('you');
+
+  function stopRec() {
+    if (rec) { const r = rec; rec = null; try { r.abort(); } catch { /* ignorăm */ } }
+  }
+  function stopCam() {
+    if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+    $('pip')?.classList.remove('on');
+  }
+  activeCleanup = () => {
+    ended = true;
+    ring.stop();
+    mouth.stop();
+    stopRec();
+    clearInterval(clock);
+    stopCam();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  };
+
+  function setMood(m) {
+    face.classList.remove('listening', 'happy', 'confused', 'ringing');
+    if (m) face.classList.add(m);
+  }
+  function showCost() { $('cost').textContent = `💰 ${money(callCost)}`; }
+
+  function renderSubs() {
+    $('subs').innerHTML = `
+      <div class="sub-it">${esc(lastLine.it)}</div>
+      ${lastLine.ro ? (showRo ? `<div class="sub-ro" id="roLine">🇷🇴 ${esc(lastLine.ro)}</div>` : '<button class="sub-btn" id="showRo">🇷🇴 Arată traducerea</button>') : ''}`;
+    const b = $('showRo');
+    if (b) b.onclick = () => { showRo = true; st.showRo = true; saveAiSettings(st); renderSubs(); };
+    const r = $('roLine');
+    if (r) r.onclick = () => { showRo = false; st.showRo = false; saveAiSettings(st); renderSubs(); };
+    const tip = $('tip');
+    tip.hidden = !lastLine.tip;
+    tip.innerHTML = lastLine.tip ? `💡 ${esc(lastLine.tip)}` : '';
+  }
+
+  function setRoMode(on) {
+    nextLang = on ? 'ro' : 'it';
+    $('roBtn').classList.toggle('on', on);
+  }
+
+  async function giuliaSays(line) {
+    if (ended) return;
+    lastLine = line;
+    renderSubs();
+    setMood(null);
+    status.textContent = '';
+    mouth.start();
+    await sayAsync(line.it, lang.tts, st.rate * rateMul);
+    mouth.stop();
+  }
+
+  /* --- ascultarea automată --- */
+  function listenNow() {
+    if (ended || paused || busy || rec || !SRClass) return;
+    const code = nextLang === 'ro' ? 'ro-RO' : lang.tts;
+    const r = new SRClass();
+    r.lang = code;
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    const isLocal = (nextLang === 'ro' ? localRo : localIt) === 'available';
+    if (isLocal) { try { r.processLocally = true; } catch { /* ignorăm */ } }
+    rec = r;
+    let finalText = '';
+    let failed = null;
+    setMood('listening');
+    status.textContent = nextLang === 'ro' ? '🎤 Te ascult în ROMÂNĂ… spune ce vrei să zici' : '🎤 Te ascult… vorbește în italiană';
+    you.textContent = '';
+    r.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      you.textContent = `🗣️ ${(finalText + ' ' + interim).trim()}`;
+    };
+    r.onerror = (e) => { failed = e.error; };
+    r.onend = () => {
+      if (rec !== r) return; // oprită de noi
+      rec = null;
+      if (ended) return;
+      const text = finalText.trim();
+      if (text) {
+        silentRounds = 0;
+        const tag = nextLang === 'ro' ? 'RO' : 'IT';
+        setRoMode(false);
+        send(text, tag);
+        return;
+      }
+      if (failed === 'not-allowed' || failed === 'service-not-allowed') {
+        pause('Microfonul nu e permis. Apasă pe 🔒 lângă adresă și permite microfonul, sau scrie cu ⌨️.');
+        return;
+      }
+      if (failed === 'network') {
+        pause('Recunoașterea vocii are nevoie de internet pe acest telefon. Verifică conexiunea, apoi apasă ▶.');
+        return;
+      }
+      silentRounds++;
+      if (silentRounds >= 4) { pause('Nu te-am auzit de ceva vreme. Apasă ▶ când vrei să continui.'); return; }
+      setTimeout(listenNow, 250);
+    };
+    try { r.start(); } catch { rec = null; setTimeout(listenNow, 500); }
+  }
+
+  function pause(msg) {
+    paused = true;
+    stopRec();
+    setMood(null);
+    $('pauseBtn').textContent = '▶';
+    $('pauseBtn').classList.add('paused');
+    status.textContent = msg || '⏸ Pauză. Apasă ▶ ca să continui.';
+  }
+  function resume() {
+    paused = false;
+    silentRounds = 0;
+    $('pauseBtn').textContent = '⏸';
+    $('pauseBtn').classList.remove('paused');
+    if (pending) { const p = pending; pending = null; send(p.text, p.tag, true); return; }
+    listenNow();
+  }
+
+  /* --- trimitem la AI --- */
+  async function send(text, tag, retry = false) {
+    if (ended) return;
+    stopRec();
+    busy = true;
+    if (!retry) {
+      messages.push({ role: 'user', content: `[${tag}] ${text}` });
+      log.push({ who: 'tu', text, tag });
+      you.textContent = `${tag === 'RO' ? '🇷🇴' : '🗣️'} ${text}`;
+    }
+    setMood('happy');
+    status.textContent = '💭 Giulia se gândește…';
+    let resp = null;
+    for (let attempt = 0; attempt < 3 && !resp; attempt++) {
+      try {
+        resp = await apiCall('/messages', key, {
+          model: st.model,
+          max_tokens: 2000,
+          system,
+          messages,
+          cache_control: { type: 'ephemeral' },
+          ...modelParams(st.model)
+        });
+      } catch (err) {
+        if (ended) return;
+        if (err.kind === 'busy' && attempt < 2) { status.textContent = err.message; await new Promise((r) => setTimeout(r, 2500 * (attempt + 1))); continue; }
+        busy = false;
+        pending = { text, tag };
+        pause(`⚠️ ${err.message}${err.kind === 'key' ? ' Schimb-o din setări.' : ' Apasă ▶ ca să reîncerc.'}`);
+        return;
+      }
+    }
+    if (ended) return;
+    const c = costOf(st.model, resp.usage);
+    callCost += c;
+    addSpent(c);
+    showCost();
+    turns++;
+    messages.push({ role: 'assistant', content: resp.content });
+    if (resp.stop_reason === 'refusal') {
+      busy = false;
+      pending = null;
+      messages.pop(); messages.pop();
+      lastLine = { it: 'Scusa, di questo non posso parlare. Parliamo d’altro?', ro: 'Scuze, despre asta nu pot vorbi. Vorbim despre altceva?', tip: '' };
+      await giuliaSays(lastLine);
+      listenNow();
+      return;
+    }
+    const text2 = (resp.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+    const line = parseReply(text2);
+    if (/lent/i.test(line.rate)) rateMul = 0.8;
+    else if (/rapid/i.test(line.rate)) rateMul = 1.15;
+    else if (/normal/i.test(line.rate)) rateMul = 1;
+    log.push({ who: 'giulia', ...line });
+    await giuliaSays(line);
+    busy = false;
+    listenNow();
+  }
+
+  async function startConversation() {
+    // Primul mesaj: o indicație ca Giulia să înceapă ea.
+    messages.push({ role: 'user', content: '[SCRIS] (Apelul tocmai a început. Salută-mă și începe conversația despre subiect.)' });
+    busy = true;
+    status.textContent = '💭 …';
+    try {
+      const resp = await apiCall('/messages', key, {
+        model: st.model, max_tokens: 2000, system, messages,
+        cache_control: { type: 'ephemeral' }, ...modelParams(st.model)
+      });
+      if (ended) return;
+      const c = costOf(st.model, resp.usage);
+      callCost += c; addSpent(c); showCost();
+      messages.push({ role: 'assistant', content: resp.content });
+      const line = parseReply((resp.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n'));
+      log.push({ who: 'giulia', ...line });
+      await giuliaSays(line);
+      busy = false;
+      listenNow();
+    } catch (err) {
+      busy = false;
+      messages.length = 0;
+      pause(`⚠️ ${err.message}`);
+      $('pauseBtn').onclick = () => { $('pauseBtn').onclick = togglePause; resume(); startConversation(); };
+    }
+  }
+
+  function togglePause() {
+    if (paused) resume();
+    else pause();
+  }
+
+  function endCall() {
+    if (ended) return;
+    const secs = started ? Math.round((Date.now() - started) / 1000) : 0;
+    runCleanup();
+    const tips = log.filter((l) => l.who === 'giulia' && l.tip);
+    setHeader(`🤖 ${ch.name}`, back);
+    app.innerHTML = `
+      <div class="result">
+        <div class="score">📞</div>
+        <h2>Apel încheiat</h2>
+        <p>${Math.floor(secs / 60)} min ${secs % 60} s · ${log.filter((l) => l.who === 'tu').length} replici ale tale · cost <b>${money(callCost)}</b></p>
+        <p class="note">Total cheltuit cu AI: ${money(getSpent())} · model ${esc(model.name)}</p>
+      </div>
+      ${tips.length ? `<p class="section-title">💡 Ce ai învățat (sfaturile lui ${esc(ch.name)})</p>
+        <div class="list">${tips.map((t) => `<div class="word-row"><div class="word-main"><div class="trans">${esc(t.tip)}</div></div></div>`).join('')}</div>` : ''}
+      <p class="section-title">Conversația</p>
+      <div class="list">
+        ${log.map((l) => l.who === 'giulia' ? `
+          <div class="word-row">
+            <div class="word-main"><div class="word">${esc(l.it)}</div><div class="trans">${esc(l.ro)}</div></div>
+            ${speakBtn(l.it, lang.tts)}
+          </div>` : `
+          <div class="word-row you-row"><div class="word-main"><div class="note">Tu ${l.tag === 'RO' ? '🇷🇴' : ''}: ${esc(l.text)}</div></div></div>`).join('')}
+      </div>
+      <div class="stack">
+        <a class="btn primary" href="#/${lang.code}/apel-ai/suna" id="again">📞 Sună din nou</a>
+        <a class="btn" href="${back}">⚙️ Schimbă setările</a>
+      </div>`;
+    const again = document.getElementById('again');
+    again.onclick = (e) => { e.preventDefault(); router(); };
+  }
+
+  /* --- butoane --- */
+  $('accept').onclick = () => {
+    ring.stop();
+    $('ring').hidden = true;
+    $('ui').hidden = false;
+    setMood(null);
+    started = Date.now();
+    clock = setInterval(() => {
+      const s = Math.round((Date.now() - started) / 1000);
+      $('clock').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }, 1000);
+    $('clock').textContent = '00:00';
+    if (!SRClass) { $('typeForm').hidden = false; status.textContent = 'Browserul nu te poate asculta: scrie răspunsurile.'; }
+    startConversation();
+  };
+  $('decline').onclick = () => { runCleanup(); go(back); };
+  $('hangBtn').onclick = endCall;
+  $('pauseBtn').onclick = togglePause;
+  $('roBtn').onclick = () => {
+    const on = nextLang !== 'ro';
+    setRoMode(on);
+    if (busy) { status.textContent = on ? 'Data viitoare te ascult în română 🇷🇴' : ''; return; }
+    stopRec();
+    if (paused) resume(); else listenNow();
+  };
+  $('repeatBtn').onclick = async () => {
+    if (!lastLine.it || busy) return;
+    stopRec();
+    busy = true;
+    mouth.start();
+    await sayAsync(lastLine.it, lang.tts, st.rate * rateMul * 0.8);
+    mouth.stop();
+    busy = false;
+    listenNow();
+  };
+  // Atingi fața ca s-o întrerupi și să vorbești tu.
+  face.onclick = () => {
+    if (!mouth || !face.classList.contains('talking')) return;
+    speechSynthesis.cancel();
+  };
+  $('typeBtn').onclick = () => {
+    const f = $('typeForm');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { pause('⌨️ Scrie mai jos. Apasă ▶ ca să te ascult din nou.'); $('typeInput').focus(); }
+  };
+  $('typeForm').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('typeInput').value.trim();
+    if (!v || busy) return;
+    $('typeInput').value = '';
+    $('typeForm').hidden = true;
+    paused = false;
+    $('pauseBtn').textContent = '⏸';
+    $('pauseBtn').classList.remove('paused');
+    send(v, 'SCRIS');
+  };
+  $('camBtn').onclick = async () => {
+    if (camStream) { stopCam(); return; }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (ended) { stopCam(); return; }
+      $('cam').srcObject = camStream;
+      $('pip').classList.add('on');
+    } catch {
+      status.textContent = 'Camera nu e disponibilă (nu e obligatorie).';
+    }
+  };
+
+  ring.start();
+}

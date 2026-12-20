@@ -11,6 +11,7 @@
                 #/it/vocabular/culori    -> cuvintele + moduri
                 #/it/vocabular/culori/cartonase | test | test/fwd | test/rev
                 #/it/apel[/<tema>/<nivel>] -> apel video (call.js)
+                #/it/apel-ai[/suna]        -> conversație cu AI (ai-call.js)
    ========================================================================= */
 
 const app = document.getElementById('app');
@@ -61,9 +62,7 @@ function speak(text, lang) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang;
-  const base = lang.slice(0, 2).toLowerCase();
-  const voice = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase())
-    || voices.find((v) => v.lang.toLowerCase().startsWith(base));
+  const voice = voiceFor(lang); // din call.js: ține cont de vocea aleasă
   if (voice) u.voice = voice;
   u.rate = 0.85;
   speechSynthesis.speak(u);
@@ -165,7 +164,11 @@ async function viewCategories(lang) {
     ${lang.call ? `
       <a class="call-banner" href="#/${lang.code}/apel">
         <span class="call-banner-icon">📹</span>
-        <span><b>Apel video cu Giulia</b><br><small>Vorbești cu ea ca la telefon · 3 niveluri · ajutor în română</small></span>
+        <span><b>Apel video cu Giulia</b><br><small>Dialoguri pregătite · gratuit · 3 niveluri</small></span>
+      </a>
+      <a class="call-banner ai-banner" href="#/${lang.code}/apel-ai">
+        <span class="call-banner-icon">🤖</span>
+        <span><b>Conversație liberă cu AI</b><br><small>Vorbești despre orice · te ascultă singură · cu cheia ta Anthropic</small></span>
       </a>` : ''}
     <p class="subtitle">Sau alege o categorie.</p>
     <div class="grid">
@@ -651,6 +654,7 @@ async function router() {
     const lang = await getLang(code);
     if (!lang) return viewError('Limba nu a fost găsită.');
     if (!catId) return await viewCategories(lang);
+    if (catId === 'apel-ai') return subId ? await viewAiCall(lang) : await viewAiSetup(lang);
     if (catId === 'apel') return subId ? await viewCall(lang, subId, mode) : await viewCallSetup(lang);
     const cat = lang.categories.find((c) => c.id === catId);
     if (!cat) return viewError('Categoria nu a fost găsită.');

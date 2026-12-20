@@ -82,3 +82,16 @@ O categorie fără lecții apare ca „în curând”.
 ## Tehnic
 
 Aplicație web (PWA) fără dependențe: `index.html`, `styles.css`, `app.js`, `sw.js` (offline), `manifest.json` (instalare). Publicată prin GitHub Pages.
+
+## 🤖 Conversație liberă cu AI (opțional)
+
+Giulia vorbește liber cu tine, prin Claude (Anthropic). Ai nevoie de o cheie API proprie:
+1. Pe **platform.claude.com** → *API keys* → creezi o cheie (și, la *Limits*, o limită lunară, ex. 5 $).
+2. În aplicație: Italiană → **Conversație liberă cu AI** → lipești cheia la pasul 1.
+
+- Cheia rămâne **doar pe telefonul tău** (în memoria browserului) și pleacă doar spre `api.anthropic.com`. Nu se pune niciodată în cod: depozitul e public.
+- Alegi modelul (Haiku 5.5 e cel mai ieftin), nivelul, subiectul și vocea.
+- Fără buton de înregistrare: după ce Giulia termină, aplicația te ascultă singură; când taci, trimite.
+- **🇷🇴 Întreb în RO**: următoarea frază o spui în română; Giulia îți arată cum se spune în italiană.
+- Costul apelului apare în timp real, sus în dreapta; totalul, în setări.
+- Vocea Giuliei și ascultarea le face telefonul. La AI pleacă doar textul. Pe unele telefoane, Chrome trimite sunetul la Google pentru transcriere, dacă nu are pachetul de limbă descărcat local (setările îți arată care e situația).

@@ -39,6 +39,10 @@ function voiceFor(code) {
   if (!('speechSynthesis' in window)) return null;
   const all = speechSynthesis.getVoices();
   const base = code.slice(0, 2).toLowerCase();
+  // vocea aleasă de tine în setările apelului cu AI
+  const pref = localStorage.getItem(`limbi-voce-${base}`);
+  const mine = pref && all.find((v) => v.name === pref);
+  if (mine) return mine;
   return all.find((v) => v.lang.replace('_', '-').toLowerCase() === code.toLowerCase())
     || all.find((v) => v.lang.toLowerCase().startsWith(base)) || null;
 }

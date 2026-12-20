@@ -315,3 +315,36 @@ main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe
 .send-ro { width: auto; padding: 12px 16px; }
 #roMic.listening { background: var(--bad); border-color: var(--bad); }
 .talk-row .you-said { margin-top: 4px; color: var(--text); }
+
+/* ---------- conversație cu AI ---------- */
+.ai-banner { background: linear-gradient(135deg, #5b4bc4, #8a5cf0); }
+.ai-box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ai-box.ok { border-color: var(--good); }
+.ai-box.spent { flex-direction: row; justify-content: space-between; align-items: center; margin-top: 18px; }
+.ai-row { display: flex; gap: 8px; align-items: center; }
+.ai-row input[type=password] { flex: 1; min-width: 0; }
+.ai-input, .ai-row input[type=password] {
+  width: 100%; font: inherit; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text);
+}
+.btn.small { width: auto; padding: 9px 14px; font-size: .9rem; }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .5; }
+.model-row { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.model-row.active { border-color: var(--accent); background: var(--accent-soft); }
+.tag { font-size: .72rem; font-weight: 600; color: var(--accent); margin-left: 4px; }
+.levels.four { grid-template-columns: repeat(4, 1fr); }
+.levels.four .level-btn { font-size: .82rem; }
+.topic-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-light { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; }
+.chip-light.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.rate-row { margin-top: 10px; }
+.rate-row input[type=range] { flex: 1; }
+.top-right { display: flex; align-items: center; gap: 8px; }
+.ai-badge { font-size: .68rem; font-weight: 600; background: rgba(138,92,240,.35); padding: 2px 7px; border-radius: 999px; vertical-align: middle; }
+.cost-pill { font-size: .8rem; font-variant-numeric: tabular-nums; background: rgba(255,255,255,.12); padding: 6px 10px; border-radius: 999px; }
+.tip { background: rgba(242,193,78,.16); border: 1px solid rgba(242,193,78,.45); border-radius: 12px; padding: 8px 12px; font-size: .9rem; line-height: 1.4; }
+#roBtn.on span { background: #2f6fd6; box-shadow: 0 0 0 3px rgba(47,111,214,.45); }
+.mic-ctl.paused { background: #e0a030; }
+.sub-ro { cursor: pointer; }
+.you-row { background: transparent; box-shadow: none; }

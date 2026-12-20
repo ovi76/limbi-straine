@@ -1,13 +1,14 @@
 // Service worker: aplicația merge și offline.
 // Strategie "network-first": când ai internet, iei mereu ultima versiune
 // (cuvinte noi apar imediat); fără internet, se folosește copia salvată.
-const CACHE = 'limbi-v4';
+const CACHE = 'limbi-v5';
 const SHELL = [
   './',
   'index.html',
   'styles.css',
   'app.js',
   'call.js',
+  'ai-call.js',
   'manifest.json',
   'data/languages.json',
   'icons/icon-192.png',
