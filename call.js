@@ -394,6 +394,7 @@ async function viewCall(lang, themeId, levelKey) {
         <div class="avatar-wrap ringing" id="face">${avatarSVG()}</div>
         <div class="pip" id="pip"><video id="cam" autoplay playsinline muted></video><span>🙂<br>Tu</span></div>
         <div class="level-chip">${L.icon} ${L.name} · ${esc(theme.icon)} ${esc(theme.name)}</div>
+        <div class="subs subs-over" id="subs"></div>
       </div>
 
       <div class="ring" id="ring">
@@ -406,7 +407,6 @@ async function viewCall(lang, themeId, levelKey) {
       </div>
 
       <div class="call-ui" id="ui" hidden>
-        <div class="subs" id="subs"></div>
         <div class="chips" id="chips" hidden></div>
         <div class="you" id="you"></div>
         <div class="status" id="status"></div>

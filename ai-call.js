@@ -37,7 +37,6 @@ const AI_LEVELS = {
   b2: { name: 'Avansat', icon: '🔴', desc: 'Ca între prieteni italieni.', prompt: 'B2 (upper intermediate): natural conversational Italian as between friends, 2-3 sentences, idioms and colloquial expressions welcome.' }
 };
 
-const AI_TOPICS = ['Ne cunoaștem', 'La cafenea', 'Familia mea', 'Vacanța', 'Cumpărături', 'Mâncarea italiană', 'La doctor', 'Munca mea', 'Orice, alege tu'];
 
 function aiSettings() {
   let s = {};
@@ -45,7 +44,8 @@ function aiSettings() {
   return {
     model: AI_MODELS[s.model] ? s.model : 'claude-haiku-5-5',
     level: AI_LEVELS[s.level] ? s.level : 'a1',
-    topic: s.topic || 'Ne cunoaștem',
+    scenario: typeof s.scenario === 'string' ? s.scenario : '',
+    saved: Array.isArray(s.saved) ? s.saved.slice(0, 8) : [],
     rate: Number(s.rate) || 0.9,
     wait: Number(s.wait) || 2.5,
     check: s.check === true,
@@ -117,7 +117,10 @@ function systemPrompt(st, ch) {
   return `You are ${ch.name}, a warm, cheerful Italian woman from ${ch.city}, on a video call with a Romanian adult who is learning Italian. You are their conversation partner and patient tutor.
 
 Learner level: ${lvl.prompt}
-Starting topic: "${st.topic}" (written in Romanian; if it says "anything", pick an easy everyday topic yourself).
+${st.scenario.trim() ? `The learner wrote their own scenario and instructions for this call (usually in Romanian). Follow them: play the role and the situation they describe, talk about the topics they ask for, and run the conversation the way they ask, while always keeping the reply format below. If they describe the level of difficulty, that overrides the learner level above.
+<scenario>
+${st.scenario.trim()}
+</scenario>` : 'No scenario was given: start with an easy everyday topic of your choice (greetings, how they are, where they are from).'}
 
 How the call works:
 - Everything the learner says reaches you as text from the phone's speech recognition, so expect missing punctuation and misheard words. The recognizer is tuned for native Italian speakers and the learner is a Romanian beginner, so it often turns their words into similar-sounding Italian words or nonsense. Always work out the most likely meaning from the sound of the words and the context of the conversation, and answer that. Sometimes the message also lists other guesses the phone made: use them too. Never comment on spelling or punctuation.
@@ -254,11 +257,17 @@ async function viewAiSetup(lang) {
       </div>
       <p class="level-desc">${esc(AI_LEVELS[st.level].desc)} Poți schimba oricând și în apel: „vorbește mai simplu”.</p>
 
-      <p class="section-title">4. Despre ce vorbiți</p>
-      <input class="ai-input" id="topic" type="text" value="${esc(st.topic)}" placeholder="ex. vacanța mea la mare">
+      <p class="section-title">4. Scenariul tău</p>
+      <textarea class="ai-input scenario" id="topic" rows="6" maxlength="2000" placeholder="Scrie tu, în română, ce vrei să exersezi. De exemplu:
+• Ești chelneriță la o cafenea din Roma, eu comand micul dejun.
+• Sunt la recepția unui hotel și am o problemă cu camera.
+• Vorbim despre familie și hobby-uri; pune-mi multe întrebări.
+• Corectează-mă la fiecare greșeală de gramatică.">${esc(st.scenario)}</textarea>
+      <div class="note">Gol = ${esc(ch.name)} alege singură un subiect simplu. Poți schimba subiectul și din vorbă, în timpul apelului.</div>
+      ${st.saved.length ? `<div class="note">Scenariile tale de până acum (atinge ca să-l folosești din nou):</div>
       <div class="topic-chips">
-        ${AI_TOPICS.map((t) => `<button class="chip-light ${t === st.topic ? 'active' : ''}" data-topic="${esc(t)}">${esc(t)}</button>`).join('')}
-      </div>
+        ${st.saved.map((t, i) => `<span class="saved-sc"><button class="chip-light" data-saved="${i}">${esc(t.length > 60 ? `${t.slice(0, 60)}…` : t)}</button><button class="chip-x" data-del="${i}" aria-label="Șterge">✕</button></span>`).join('')}
+      </div>` : ''}
 
       <p class="section-title">5. Vocea lui ${esc(ch.name)}</p>
       ${allVoices.length ? `
@@ -322,9 +331,10 @@ async function viewAiSetup(lang) {
 
     app.querySelectorAll('[data-model]').forEach((b) => { b.onclick = () => { st.model = b.dataset.model; saveAiSettings(st); render(); }; });
     app.querySelectorAll('[data-level]').forEach((b) => { b.onclick = () => { st.level = b.dataset.level; saveAiSettings(st); render(); }; });
-    app.querySelectorAll('[data-topic]').forEach((b) => { b.onclick = () => { st.topic = b.dataset.topic; saveAiSettings(st); render(); }; });
     const topic = document.getElementById('topic');
-    topic.onchange = () => { st.topic = topic.value.trim() || 'Orice, alege tu'; saveAiSettings(st); };
+    topic.onchange = () => { st.scenario = topic.value.trim(); saveAiSettings(st); };
+    app.querySelectorAll('[data-saved]').forEach((b) => { b.onclick = () => { st.scenario = st.saved[Number(b.dataset.saved)]; saveAiSettings(st); render(); }; });
+    app.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => { st.saved.splice(Number(b.dataset.del), 1); saveAiSettings(st); render(); }; });
     const voice = document.getElementById('voice');
     if (voice) voice.onchange = () => { localStorage.setItem(VOICE_PREF(base), voice.value); };
     const wait = document.getElementById('wait');
@@ -341,7 +351,9 @@ async function viewAiSetup(lang) {
     };
     document.getElementById('resetSpent').onclick = () => { if (confirm('Pui contorul de cheltuieli la zero? (Nu schimbă nimic în contul Anthropic.)')) { localStorage.setItem(AI_SPENT, '0'); render(); } };
     document.getElementById('callBtn').onclick = () => {
-      st.topic = topic.value.trim() || 'Orice, alege tu'; saveAiSettings(st);
+      st.scenario = topic.value.trim();
+      if (st.scenario) st.saved = [st.scenario, ...st.saved.filter((x) => x !== st.scenario)].slice(0, 8);
+      saveAiSettings(st);
       go(`#/${lang.code}/apel-ai/suna`);
     };
 
@@ -396,7 +408,6 @@ async function viewAiCall(lang) {
   let clock = null;
   let camStream = null;
   let lastLine = { it: '', ro: '', tip: '' };
-  let showRo = st.showRo;
   let pending = null;    // ultimul mesaj netrimis (după o eroare)
   const localIt = await localSpeechStatus(lang.tts);
   const localRo = await localSpeechStatus('ro-RO');
@@ -416,12 +427,13 @@ async function viewAiCall(lang) {
       <div class="call-stage">
         <div class="avatar-wrap ringing" id="face">${avatarSVG()}</div>
         <div class="pip" id="pip"><video id="cam" autoplay playsinline muted></video><span>🙂<br>Tu</span></div>
-        <div class="level-chip">${lvl.icon} ${esc(lvl.name)} · ${esc(st.topic)}</div>
+        <div class="level-chip">${lvl.icon} ${esc(lvl.name)}${st.scenario ? ' · scenariul tău' : ''}</div>
+        <div class="subs subs-over" id="subs"></div>
       </div>
 
       <div class="ring" id="ring">
         <p class="ring-title">${esc(ch.name)} te sună…</p>
-        <p class="ring-scene">Conversație liberă · ${esc(st.topic)}</p>
+        <p class="ring-scene">${st.scenario ? esc(st.scenario.length > 90 ? `${st.scenario.slice(0, 90)}…` : st.scenario) : 'Conversație liberă'}</p>
         <div class="ring-btns">
           <div><button class="round red" id="decline" aria-label="Respinge">📞</button><span>Respinge</span></div>
           <div><button class="round green" id="accept" aria-label="Răspunde">📞</button><span>Răspunde</span></div>
@@ -429,7 +441,6 @@ async function viewAiCall(lang) {
       </div>
 
       <div class="call-ui" id="ui" hidden>
-        <div class="subs" id="subs"></div>
         <div class="tip" id="tip" hidden></div>
         <div class="you" id="you"></div>
         <button class="btn small done-btn" id="doneBtn" hidden>➤ Gata, am terminat</button>
@@ -492,13 +503,10 @@ async function viewAiCall(lang) {
   function showCost() { $('cost').textContent = `💰 ${money(callCost)}`; }
 
   function renderSubs() {
-    $('subs').innerHTML = `
+    // ambele limbi, mereu vizibile, peste imaginea Giuliei
+    $('subs').innerHTML = lastLine.it ? `
       <div class="sub-it">${esc(lastLine.it)}</div>
-      ${lastLine.ro ? (showRo ? `<div class="sub-ro" id="roLine">🇷🇴 ${esc(lastLine.ro)}</div>` : '<button class="sub-btn" id="showRo">🇷🇴 Arată traducerea</button>') : ''}`;
-    const b = $('showRo');
-    if (b) b.onclick = () => { showRo = true; st.showRo = true; saveAiSettings(st); renderSubs(); };
-    const r = $('roLine');
-    if (r) r.onclick = () => { showRo = false; st.showRo = false; saveAiSettings(st); renderSubs(); };
+      ${lastLine.ro ? `<div class="sub-ro">${esc(lastLine.ro)}</div>` : ''}` : '';
     const tip = $('tip');
     tip.hidden = !lastLine.tip;
     tip.innerHTML = lastLine.tip ? `💡 ${esc(lastLine.tip)}` : '';
