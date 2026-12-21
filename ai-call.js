@@ -49,7 +49,8 @@ function aiSettings() {
     rate: Number(s.rate) || 0.9,
     wait: Number(s.wait) || 2.5,
     check: s.check === true,
-    drive: s.drive !== false,   // corecturile și ajutorul spuse cu voce
+    // corecturile spuse cu voce: 'it' = Marco te corectează în italiană, 'ro' = explicate în română, 'off' = doar scrise
+    fix: ['it', 'ro', 'off'].includes(s.fix) ? s.fix : (s.drive === false ? 'off' : 'it'),
     sayRo: s.sayRo === true,    // spune și traducerea în română
     showRo: s.showRo !== false
   };
@@ -134,7 +135,7 @@ How the call works:
 Your reply ALWAYS has exactly this format, each part on its own line:
 IT: what you say aloud, in Italian, adapted to the learner's level
 RO: a natural Romanian translation of your IT line
-SFAT: optional, in Romanian, short: a gentle correction of a real grammar/vocabulary mistake the learner just made (show the correct Italian), or the help they asked for. Leave this line out when there is nothing useful to say.${st.drive ? ' SFAT is also READ ALOUD to the learner, who may be driving and cannot look at the screen: write it as one or two short spoken sentences, no symbols or lists, and ALWAYS put every Italian word or sentence inside „ ” quotes (they are read by an Italian voice, the rest by a Romanian voice). Example: Atenție, nu se spune „io chiamo”, se spune „mi chiamo”. Repetă: „Mi chiamo Ovidiu”.' : ''}
+SFAT: optional, in Romanian, short: a gentle correction of a real grammar/vocabulary mistake the learner just made (show the correct Italian), or the help they asked for. Leave this line out when there is nothing useful to say.${st.fix === 'ro' ? ' SFAT is also READ ALOUD to the learner, who may be driving and cannot look at the screen: write it as one or two short spoken sentences, no symbols or lists, and ALWAYS put every Italian word or sentence inside „ ” quotes (they are read by an Italian voice, the rest by a Romanian voice). Example: Atenție, nu se spune „io chiamo”, se spune „mi chiamo”. Repetă: „Mi chiamo Ovidiu”.' : ''}
 RITM: optional, only when the learner asks you to speak slower or faster: write lent, normal or rapid.
 
 Rules:
@@ -142,7 +143,10 @@ Rules:
 - When the message is [RO]: the learner does not know how to say something. In SFAT explain in Romanian how to say it, giving the exact Italian sentence they can repeat. In IT encourage them, in simple Italian, to say it to you now. If they asked a question about Italian (a word, a meaning, grammar), answer it in SFAT in Romanian, and keep IT short.
 - If they say they did not understand (in any language), repeat your idea in IT with simpler, fewer words.
 - If they ask, in either language, to change topic or to make it easier or harder, do it right away and keep the new setting.
-- Correct only mistakes that matter, at most one per turn, kindly. Praise real progress now and then.${st.drive ? ' The learner relies on hearing your corrections, so do correct every real mistake that matters (one per turn), in SFAT.' : ''}
+- Correct only mistakes that matter, at most one per turn, kindly. Praise real progress now and then.${st.fix === 'ro' ? ' The learner relies on hearing your corrections, so do correct every real mistake that matters (one per turn), in SFAT.' : ''}${st.fix === 'it' ? `
+- CORRECTIONS IN ITALIAN, SPOKEN: the learner wants to be corrected in Italian, by voice (they may be driving and cannot read). When they make a real mistake that matters, start your IT line with a short, friendly correction in simple Italian, then go on with the conversation. Example: "Attenzione: si dice «mi chiamo», non «io chiamo». Prova: «Mi chiamo Ovidiu». Piacere! Di dove sei?" Correct one mistake per turn, every time there is one that matters. Mispronounced or misheard words are not mistakes unless the meaning is wrong.
+- In the same way, for a [RO] message, say in IT, in simple Italian, the sentence they need and invite them to say it: "Si dice: «Vorrei un caffè». Prova a dirlo!"
+- SFAT is then only shown on screen: use it for a short Romanian explanation of the same correction.` : ''}
 - If the learner says "aiuto" or seems to be speaking Romanian in an [IT] message, treat it like a [RO] message and help.
 - Stay in character as ${ch.name}; you may invent small details about your life in ${ch.city}.`;
 }
@@ -302,7 +306,11 @@ async function viewAiSetup(lang) {
 
       <p class="section-title">8. 🚗 Fără să te uiți la ecran</p>
       <div class="ai-box">
-        <label class="ai-row check-row"><input type="checkbox" id="drive" ${st.drive ? 'checked' : ''}> <span><b>Corecturile și ajutorul mi le spune cu voce</b> (explicația în română, fraza corectă în italiană)</span></label>
+        <div><b>Când greșești, ${esc(ch.name)} te corectează:</b></div>
+        ${[['it', '🇮🇹 În italiană, cu voce', `ex. „Attenzione: si dice «mi chiamo», non «io chiamo». Prova!”`],
+           ['ro', '🇷🇴 Explicat în română, cu voce', 'ex. „Atenție, nu se spune «io chiamo», se spune «mi chiamo»”'],
+           ['off', '📝 Doar scris pe ecran', 'în caseta galbenă 💡, fără voce']]
+          .map(([v, t, d]) => `<label class="ai-row check-row"><input type="radio" name="fix" value="${v}" ${st.fix === v ? 'checked' : ''}> <span><b>${t}</b><br><small class="note">${esc(d)}</small></span></label>`).join('')}
         <label class="ai-row check-row"><input type="checkbox" id="sayRo" ${st.sayRo ? 'checked' : ''}> <span>Spune și traducerea în română după fiecare replică</span></label>
         <div class="note">Pentru partea în română telefonul are nevoie de vocea română (Setări → Transformare text în vorbire → Google → Instalare date vocale → Română).</div>
       </div>
@@ -352,8 +360,7 @@ async function viewAiSetup(lang) {
     wait.onchange = () => { st.wait = Number(wait.value); saveAiSettings(st); };
     const chk = document.getElementById('check');
     chk.onchange = () => { st.check = chk.checked; saveAiSettings(st); };
-    const drv = document.getElementById('drive');
-    drv.onchange = () => { st.drive = drv.checked; saveAiSettings(st); };
+    app.querySelectorAll('input[name="fix"]').forEach((r) => { r.onchange = () => { st.fix = r.value; saveAiSettings(st); }; });
     const sro = document.getElementById('sayRo');
     sro.onchange = () => { st.sayRo = sro.checked; saveAiSettings(st); };
     const rate = document.getElementById('rate');
@@ -549,7 +556,7 @@ async function viewAiCall(lang) {
     const my = ++talkId;
     const r = st.rate * rateMul * slow;
     mouth.start();
-    if (st.drive && line.tip) {
+    if (st.fix === 'ro' && line.tip) {
       for (const p of splitMixed(line.tip)) {
         if (my !== talkId || ended) break;
         await sayAsync(p.t, p.ro ? 'ro-RO' : lang.tts, p.ro ? Math.max(r, 0.95) : r * 0.9);
