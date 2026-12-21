@@ -132,7 +132,7 @@ How the call works:
 - Each learner message starts with a tag: [IT] = spoken in Italian, [RO] = spoken in Romanian (they got stuck and are asking for help), [SCRIS] = typed.
 - Your words are read aloud by a phone voice, so write plain spoken Italian: no emojis, no lists, no markdown, no parentheses.
 
-Your reply ALWAYS has exactly this format, each part on its own line:
+Your reply ALWAYS has exactly this format, each part on its own line (except for help requests, see the rules):
 IT: what you say aloud, in Italian, adapted to the learner's level
 RO: a natural Romanian translation of your IT line
 SFAT: optional, in Romanian, short: a gentle correction of a real grammar/vocabulary mistake the learner just made (show the correct Italian), or the help they asked for. Leave this line out when there is nothing useful to say.${st.fix === 'ro' ? ' SFAT is also READ ALOUD to the learner, who may be driving and cannot look at the screen: write it as one or two short spoken sentences, no symbols or lists, and ALWAYS put every Italian word or sentence inside „ ” quotes (they are read by an Italian voice, the rest by a Romanian voice). Example: Atenție, nu se spune „io chiamo”, se spune „mi chiamo”. Repetă: „Mi chiamo Ovidiu”.' : ''}
@@ -140,32 +140,36 @@ RITM: optional, only when the learner asks you to speak slower or faster: write 
 
 Rules:
 - Keep the conversation going: usually end your IT line with one simple question related to what they said.
-- When the message is [RO]: the learner does not know how to say something. In SFAT explain in Romanian how to say it, giving the exact Italian sentence they can repeat. In IT encourage them, in simple Italian, to say it to you now. If they asked a question about Italian (a word, a meaning, grammar), answer it in SFAT in Romanian, and keep IT short.
+- HELP REQUESTS. When the message is [RO] (or a [SCRIS]/[IT] message written in Romanian), the learner is NOT talking to you: they are asking a separate helper voice how to say something to you in Italian. Do NOT answer it as ${ch.name} and do not react to its content yet. Reply ONLY with these lines:
+DICI: the exact Italian sentence the learner should say to you now, in the first person, natural and short, adapted to their level and to the conversation so far (for example, for "vreau să-i zic că mi-e foame": "Ho fame.")
+RO: what that Italian sentence means, in Romanian
+SFAT: optional, one short Romanian note (a hard word or the pronunciation, written the Romanian way)
+If they asked a question about Italian (what a word means, a grammar question), answer it briefly in SFAT in Romanian and put a useful example sentence in DICI. Then the learner will say the DICI sentence to you, and you answer it normally as ${ch.name}.
 - If they say they did not understand (in any language), repeat your idea in IT with simpler, fewer words.
 - If they ask, in either language, to change topic or to make it easier or harder, do it right away and keep the new setting.
 - Correct only mistakes that matter, at most one per turn, kindly. Praise real progress now and then.${st.fix === 'ro' ? ' The learner relies on hearing your corrections, so do correct every real mistake that matters (one per turn), in SFAT.' : ''}${st.fix === 'it' ? `
 - CORRECTIONS IN ITALIAN, SPOKEN: the learner wants to be corrected in Italian, by voice (they may be driving and cannot read). When they make a real mistake that matters, start your IT line with a short, friendly correction in simple Italian, then go on with the conversation. Example: "Attenzione: si dice «mi chiamo», non «io chiamo». Prova: «Mi chiamo Ovidiu». Piacere! Di dove sei?" Correct one mistake per turn, every time there is one that matters. Mispronounced or misheard words are not mistakes unless the meaning is wrong.
-- In the same way, for a [RO] message, say in IT, in simple Italian, the sentence they need and invite them to say it: "Si dice: «Vorrei un caffè». Prova a dirlo!"
 - SFAT is then only shown on screen: use it for a short Romanian explanation of the same correction.` : ''}
-- If the learner says "aiuto" or seems to be speaking Romanian in an [IT] message, treat it like a [RO] message and help.
+- If the learner seems to be speaking Romanian in an [IT] message, treat it as a help request (DICI format).
 - Stay in character as ${ch.name}; you may invent small details about your life in ${ch.city}.`;
 }
 
 function parseReply(text) {
-  const out = { it: '', ro: '', tip: '', rate: '' };
+  const out = { it: '', ro: '', tip: '', rate: '', dici: '' };
   const lines = String(text || '').split('\n');
   let cur = null;
   for (const raw of lines) {
     const line = raw.trim();
-    const m = line.match(/^(IT|RO|SFAT|RITM)\s*:\s*(.*)$/i);
+    const m = line.match(/^(DICI|IT|RO|SFAT|RITM)\s*:\s*(.*)$/i);
     if (m) {
-      cur = { IT: 'it', RO: 'ro', SFAT: 'tip', RITM: 'rate' }[m[1].toUpperCase()];
+      cur = { DICI: 'dici', IT: 'it', RO: 'ro', SFAT: 'tip', RITM: 'rate' }[m[1].toUpperCase()];
       out[cur] = m[2];
     } else if (cur && line) {
       out[cur] += ` ${line}`;
     }
   }
-  if (!out.it) out.it = String(text || '').replace(/^(RO|SFAT|RITM)\s*:.*$/gim, '').trim();
+  out.dici = out.dici.replace(/[*_#«»„”"]/g, '').trim();
+  if (!out.it && !out.dici) out.it = String(text || '').replace(/^(RO|SFAT|RITM)\s*:.*$/gim, '').trim();
   out.it = out.it.replace(/[*_#]/g, '').trim();
   return out;
 }
@@ -530,8 +534,10 @@ async function viewAiCall(lang) {
 
   function renderSubs() {
     // ambele limbi, mereu vizibile, peste imaginea personajului
-    $('subs').innerHTML = lastLine.it ? `
-      <div class="sub-it">${esc(lastLine.it)}</div>
+    const main = lastLine.dici || lastLine.it;
+    $('subs').innerHTML = main ? `
+      ${lastLine.dici ? '<div class="sub-coach">🧑‍🏫 Spune-i așa:</div>' : ''}
+      <div class="sub-it">${esc(main)}</div>
       ${lastLine.ro ? `<div class="sub-ro">${esc(lastLine.ro)}</div>` : ''}` : '';
     const tip = $('tip');
     tip.hidden = !lastLine.tip;
@@ -577,6 +583,18 @@ async function viewAiCall(lang) {
   async function speakLine(line, slow = 1) {
     const my = ++talkId;
     const r = st.rate * rateMul * slow;
+    if (line.dici) {
+      // vocea de ajutor (română) îți spune fraza; Marco tace și așteaptă
+      const alive = () => my === talkId && !ended;
+      face.classList.add('coach');
+      await sayAsync('În italiană spui așa:', 'ro-RO', 1);
+      if (alive()) await sayAsync(line.dici, lang.tts, Math.min(r, 0.85) * 0.9);
+      if (alive()) await new Promise((res) => setTimeout(res, 400));
+      if (alive()) await sayAsync(line.dici, lang.tts, Math.min(r, 0.85) * 0.9);
+      if (alive()) await sayAsync('Acum spune-i tu.', 'ro-RO', 1);
+      face.classList.remove('coach');
+      return;
+    }
     mouth.start();
     if (st.fix === 'ro' && line.tip) {
       for (const p of splitMixed(line.tip)) {
@@ -784,7 +802,7 @@ async function viewAiCall(lang) {
     if (/lent/i.test(line.rate)) rateMul = 0.8;
     else if (/rapid/i.test(line.rate)) rateMul = 1.15;
     else if (/normal/i.test(line.rate)) rateMul = 1;
-    log.push({ who: 'giulia', ...line });
+    log.push({ who: line.dici ? 'coach' : 'giulia', ...line });
     await giuliaSays(line);
     busy = false;
     listenNow();
@@ -839,7 +857,11 @@ async function viewAiCall(lang) {
         <div class="list">${tips.map((t) => `<div class="word-row"><div class="word-main"><div class="trans">${esc(t.tip)}</div></div></div>`).join('')}</div>` : ''}
       <p class="section-title">Conversația</p>
       <div class="list">
-        ${log.map((l) => l.who === 'giulia' ? `
+        ${log.map((l) => l.who === 'coach' ? `
+          <div class="word-row">
+            <div class="word-main"><div class="note">🧑‍🏫 Spune-i așa:</div><div class="word">${esc(l.dici)}</div><div class="trans">${esc(l.ro)}</div></div>
+            ${speakBtn(l.dici, lang.tts)}
+          </div>` : l.who === 'giulia' ? `
           <div class="word-row">
             <div class="word-main"><div class="word">${esc(l.it)}</div><div class="trans">${esc(l.ro)}</div></div>
             ${speakBtn(l.it, lang.tts)}
@@ -896,7 +918,7 @@ async function viewAiCall(lang) {
     if (paused) resume(); else listenNow();
   };
   $('repeatBtn').onclick = async () => {
-    if (!lastLine.it || busy) return;
+    if (!(lastLine.it || lastLine.dici) || busy) return;
     stopRec();
     busy = true;
     await speakLine(lastLine, 0.8);
