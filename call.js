@@ -46,6 +46,32 @@ function keepScreenOn() {
   };
 }
 
+// Butonul 🔄: culcă ecranul din aplicație (ecran complet + rotire), chiar dacă telefonul are rotirea automată oprită.
+let landLocked = false;
+async function toggleLandscape() {
+  if (landLocked) { releaseLandscape(); return ''; }
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    }
+    await screen.orientation.lock('landscape');
+    landLocked = true;
+    return '';
+  } catch {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    return 'Telefonul nu lasă aplicația să se rotească singură. Pornește „Rotire automată” din bara de sus și întoarce telefonul.';
+  }
+}
+function releaseLandscape() {
+  if (!landLocked) return;
+  landLocked = false;
+  try { screen.orientation.unlock(); } catch { /* ignorăm */ }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && landLocked) { landLocked = false; try { screen.orientation.unlock(); } catch { /* ignorăm */ } }
+});
+
 async function getCall(lang) {
   if (!lang.call) return null;
   if (!lang._callData) lang._callData = await getJSON(lang.call);
@@ -387,7 +413,10 @@ async function viewCall(lang, themeId, levelKey) {
           <div class="call-name">${esc(ch.name)}</div>
           <div class="call-sub">📍 ${esc(ch.city)} · <span id="clock">te sună…</span></div>
         </div>
-        <button class="cam-btn" id="camBtn" aria-label="Pornește camera">📷</button>
+        <div class="top-right">
+          <button class="cam-btn" id="rotBtn" aria-label="Culcă ecranul">🔄</button>
+          <button class="cam-btn" id="camBtn" aria-label="Pornește camera">📷</button>
+        </div>
       </div>
       <div class="call-stage">
         <div class="avatar-wrap ringing" id="face">${avatarSVG()}</div>
@@ -454,6 +483,7 @@ async function viewCall(lang, themeId, levelKey) {
   activeCleanup = () => {
     ended = true;
     releaseScreen();
+    releaseLandscape();
     ring.stop();
     mouth.stop();
     clearInterval(clock);
@@ -782,6 +812,7 @@ async function viewCall(lang, themeId, levelKey) {
     };
   }
 
+  $('rotBtn').onclick = async () => { const err = await toggleLandscape(); if (err) status.textContent = err; };
   $('camBtn').onclick = async () => {
     if (camStream) { stopCam(); return; }
     try {

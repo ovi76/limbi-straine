@@ -442,6 +442,7 @@ async function viewAiCall(lang) {
         </div>
         <div class="top-right">
           <div class="cost-pill" id="cost" title="Cât a costat apelul până acum">💰 $0.0000</div>
+          <button class="cam-btn" id="rotBtn" aria-label="Culcă ecranul">🔄</button>
           <button class="cam-btn" id="camBtn" aria-label="Pornește camera">📷</button>
         </div>
       </div>
@@ -509,6 +510,7 @@ async function viewAiCall(lang) {
   activeCleanup = () => {
     ended = true;
     releaseScreen();
+    releaseLandscape();
     ring.stop();
     mouth.stop();
     stopRec();
@@ -901,6 +903,7 @@ async function viewAiCall(lang) {
     $('pauseBtn').classList.remove('paused');
     send(v, 'SCRIS');
   };
+  $('rotBtn').onclick = async () => { const err = await toggleLandscape(); if (err) status.textContent = err; };
   $('camBtn').onclick = async () => {
     if (camStream) { stopCam(); return; }
     try {
