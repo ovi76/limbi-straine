@@ -46,31 +46,53 @@ function keepScreenOn() {
   };
 }
 
-// Butonul 🔄: culcă ecranul din aplicație (ecran complet + rotire), chiar dacă telefonul are rotirea automată oprită.
+// Rotirea ecranului în apel.
+// La „Răspunde” trecem pe tot ecranul și urmărim poziția telefonului cu senzorul,
+// așa că se rotește singur chiar dacă „Rotire automată” e oprită. Butonul 🔄 o forțează manual.
 let landLocked = false;
+let manualRot = false;
+const goFullscreen = () => (!document.fullscreenElement && document.documentElement.requestFullscreen
+  ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
+  : Promise.resolve());
+function lockTo(o) {
+  try { return screen.orientation.lock(o).then(() => { landLocked = true; return true; }, () => false); } catch { return Promise.resolve(false); }
+}
 async function toggleLandscape() {
-  if (landLocked) { releaseLandscape(); return ''; }
-  try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    }
-    await screen.orientation.lock('landscape');
-    landLocked = true;
-    return '';
-  } catch {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    return 'Telefonul nu lasă aplicația să se rotească singură. Pornește „Rotire automată” din bara de sus și întoarce telefonul.';
-  }
+  manualRot = true;
+  const isLand = (screen.orientation?.type || '').startsWith('landscape');
+  await goFullscreen();
+  const ok = await lockTo(isLand ? 'portrait' : 'landscape');
+  if (ok) return '';
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  return 'Telefonul nu lasă aplicația să se rotească singură. Pornește „Rotire automată” din bara de sus și întoarce telefonul.';
 }
 function releaseLandscape() {
-  if (!landLocked) return;
-  landLocked = false;
-  try { screen.orientation.unlock(); } catch { /* ignorăm */ }
+  manualRot = false;
+  if (landLocked) { landLocked = false; try { screen.orientation.unlock(); } catch { /* ignorăm */ } }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && landLocked) { landLocked = false; try { screen.orientation.unlock(); } catch { /* ignorăm */ } }
 });
+// Pornește la „Răspunde” (trebuie chemată direct din apăsarea butonului). Întoarce funcția de oprire.
+function autoRotate() {
+  let on = true; let current = null; let want = null; let timer = null;
+  const onMotion = (e) => {
+    const g = e.accelerationIncludingGravity;
+    if (!on || manualRot || !g || g.x == null || g.y == null) return;
+    const ax = Math.abs(g.x); const ay = Math.abs(g.y);
+    let w = null;
+    if (ax > 5.5 && ax > ay * 1.5) w = 'landscape';
+    else if (ay > 5.5 && ay > ax * 1.5) w = 'portrait';
+    if (!w || w === current) { want = null; clearTimeout(timer); return; }
+    if (w === want) return;
+    want = w;
+    clearTimeout(timer);
+    timer = setTimeout(() => { current = want; want = null; if (on && !manualRot) lockTo(current); }, 700);
+  };
+  goFullscreen().then(() => { if (on) window.addEventListener('devicemotion', onMotion); });
+  return () => { on = false; clearTimeout(timer); window.removeEventListener('devicemotion', onMotion); releaseLandscape(); };
+}
 
 async function getCall(lang) {
   if (!lang.call) return null;
@@ -480,10 +502,11 @@ async function viewCall(lang, themeId, levelKey) {
     $('pip')?.classList.remove('on');
   }
   let releaseScreen = () => {};
+  let stopRotate = releaseLandscape;
   activeCleanup = () => {
     ended = true;
     releaseScreen();
-    releaseLandscape();
+    stopRotate();
     ring.stop();
     mouth.stop();
     clearInterval(clock);
@@ -756,6 +779,7 @@ async function viewCall(lang, themeId, levelKey) {
   /* --- butoane --- */
   $('accept').onclick = () => {
     releaseScreen = keepScreenOn();
+    stopRotate = autoRotate();
     ring.stop();
     $('ring').hidden = true;
     $('ui').hidden = false;

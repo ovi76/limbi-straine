@@ -312,6 +312,8 @@ async function viewAiSetup(lang) {
            ['off', '📝 Doar scris pe ecran', 'în caseta galbenă 💡, fără voce']]
           .map(([v, t, d]) => `<label class="ai-row check-row"><input type="radio" name="fix" value="${v}" ${st.fix === v ? 'checked' : ''}> <span><b>${t}</b><br><small class="note">${esc(d)}</small></span></label>`).join('')}
         <label class="ai-row check-row"><input type="checkbox" id="sayRo" ${st.sayRo ? 'checked' : ''}> <span>Spune și traducerea în română după fiecare replică</span></label>
+        <div class="note">🆘 <b>Când nu știi ce să spui:</b> zi <b>„aiuto”</b>. ${esc(ch.name)} îți spune „Spune în română ce vrei să zici”, tu spui în română, iar el îți dă fraza în italiană. Fără să atingi ecranul.</div>
+        <div class="note">📱 La „Răspunde” apelul trece pe tot ecranul și se întoarce singur după cum ții telefonul (vertical sau culcat).</div>
         <div class="note">Pentru partea în română telefonul are nevoie de vocea română (Setări → Transformare text în vorbire → Google → Instalare date vocale → Română).</div>
       </div>
 
@@ -507,10 +509,11 @@ async function viewAiCall(lang) {
     $('pip')?.classList.remove('on');
   }
   let releaseScreen = () => {};
+  let stopRotate = releaseLandscape;
   activeCleanup = () => {
     ended = true;
     releaseScreen();
-    releaseLandscape();
+    stopRotate();
     ring.stop();
     mouth.stop();
     stopRec();
@@ -533,6 +536,23 @@ async function viewAiCall(lang) {
     const tip = $('tip');
     tip.hidden = !lastLine.tip;
     tip.innerHTML = lastLine.tip ? `💡 ${esc(lastLine.tip)}` : '';
+  }
+
+  // „aiuto” (sau „ajutor”, „rumeno”…) spus în italiană = vreau să întreb în română. Fără butoane.
+  const HELP_WORDS = ['aiuto', 'aiutami', 'aiutatemi', 'ajutor', 'aiutor', 'a iutor', 'rumeno', 'romeno', 'rumena', 'romena', 'in rumeno', 'help'];
+  const isHelpCall = (txt) => {
+    const n = (txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!n || n.split(' ').length > 4) return false;
+    return HELP_WORDS.some((w) => n === w || n.startsWith(`${w} `) || n.endsWith(` ${w}`) || n.includes(` ${w} `));
+  };
+  async function askInRomanian() {
+    busy = true;
+    setRoMode(true);
+    you.textContent = '🆘 aiuto';
+    status.textContent = '🇷🇴 Spune în română ce vrei să zici…';
+    await sayAsync('Spune în română ce vrei să zici.', 'ro-RO', 1);
+    busy = false;
+    listenNow();
   }
 
   function setRoMode(on) {
@@ -611,6 +631,7 @@ async function viewAiCall(lang) {
       stopRec();
       if (!text) { listenNow(); return; }
       silentRounds = 0;
+      if (t.lang === 'it' && (isHelpCall(text) || isHelpCall(alt))) { askInRomanian(); return; }
       const tag = t.lang === 'ro' ? 'RO' : 'IT';
       setRoMode(false);
       const extra = alt && alt.toLowerCase() !== text.toLowerCase() ? alt : '';
@@ -836,6 +857,7 @@ async function viewAiCall(lang) {
   /* --- butoane --- */
   $('accept').onclick = () => {
     releaseScreen = keepScreenOn();
+    stopRotate = autoRotate();
     ring.stop();
     $('ring').hidden = true;
     $('ui').hidden = false;
