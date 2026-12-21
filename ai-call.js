@@ -1,12 +1,12 @@
 'use strict';
 
 /* =========================================================================
-   Conversație liberă cu Giulia, prin AI (Claude, de la Anthropic).
+   Conversație liberă cu Marco, prin AI (Claude, de la Anthropic).
    - Cheia ta API stă DOAR pe acest telefon (localStorage) și pleacă doar
      spre api.anthropic.com. Nu e niciodată în cod sau pe GitHub.
-   - Vocea (ce spune Giulia) și ascultarea (ce spui tu) le face telefonul,
+   - Vocea (ce spune Marco) și ascultarea (ce spui tu) le face telefonul,
      cu Web Speech API. La AI pleacă doar textul.
-   - Fără buton de înregistrare: după ce Giulia termină, aplicația te ascultă
+   - Fără buton de înregistrare: după ce Marco termină, aplicația te ascultă
      singură; când taci, trimite ce ai spus.
    - Costul se calculează din „usage” (jetoanele raportate de API) × prețul
      modelului ales și se vede în timp real.
@@ -49,6 +49,8 @@ function aiSettings() {
     rate: Number(s.rate) || 0.9,
     wait: Number(s.wait) || 2.5,
     check: s.check === true,
+    drive: s.drive !== false,   // corecturile și ajutorul spuse cu voce
+    sayRo: s.sayRo === true,    // spune și traducerea în română
     showRo: s.showRo !== false
   };
 }
@@ -114,7 +116,7 @@ async function apiCall(path, key, body) {
 
 function systemPrompt(st, ch) {
   const lvl = AI_LEVELS[st.level];
-  return `You are ${ch.name}, a warm, cheerful Italian woman from ${ch.city}, on a video call with a Romanian adult who is learning Italian. You are their conversation partner and patient tutor.
+  return `You are ${ch.name}, a warm, cheerful Italian ${ch.gender === 'f' ? 'woman' : 'man'} from ${ch.city}, on a video call with a Romanian adult who is learning Italian. You are their conversation partner and patient tutor.
 
 Learner level: ${lvl.prompt}
 ${st.scenario.trim() ? `The learner wrote their own scenario and instructions for this call (usually in Romanian). Follow them: play the role and the situation they describe, talk about the topics they ask for, and run the conversation the way they ask, while always keeping the reply format below. If they describe the level of difficulty, that overrides the learner level above.
@@ -132,7 +134,7 @@ How the call works:
 Your reply ALWAYS has exactly this format, each part on its own line:
 IT: what you say aloud, in Italian, adapted to the learner's level
 RO: a natural Romanian translation of your IT line
-SFAT: optional, in Romanian, short: a gentle correction of a real grammar/vocabulary mistake the learner just made (show the correct Italian), or the help they asked for. Leave this line out when there is nothing useful to say.
+SFAT: optional, in Romanian, short: a gentle correction of a real grammar/vocabulary mistake the learner just made (show the correct Italian), or the help they asked for. Leave this line out when there is nothing useful to say.${st.drive ? ' SFAT is also READ ALOUD to the learner, who may be driving and cannot look at the screen: write it as one or two short spoken sentences, no symbols or lists, and ALWAYS put every Italian word or sentence inside „ ” quotes (they are read by an Italian voice, the rest by a Romanian voice). Example: Atenție, nu se spune „io chiamo”, se spune „mi chiamo”. Repetă: „Mi chiamo Ovidiu”.' : ''}
 RITM: optional, only when the learner asks you to speak slower or faster: write lent, normal or rapid.
 
 Rules:
@@ -140,7 +142,8 @@ Rules:
 - When the message is [RO]: the learner does not know how to say something. In SFAT explain in Romanian how to say it, giving the exact Italian sentence they can repeat. In IT encourage them, in simple Italian, to say it to you now. If they asked a question about Italian (a word, a meaning, grammar), answer it in SFAT in Romanian, and keep IT short.
 - If they say they did not understand (in any language), repeat your idea in IT with simpler, fewer words.
 - If they ask, in either language, to change topic or to make it easier or harder, do it right away and keep the new setting.
-- Correct only mistakes that matter, at most one per turn, kindly. Praise real progress now and then.
+- Correct only mistakes that matter, at most one per turn, kindly. Praise real progress now and then.${st.drive ? ' The learner relies on hearing your corrections, so do correct every real mistake that matters (one per turn), in SFAT.' : ''}
+- If the learner says "aiuto" or seems to be speaking Romanian in an [IT] message, treat it like a [RO] message and help.
 - Stay in character as ${ch.name}; you may invent small details about your life in ${ch.city}.`;
 }
 
@@ -203,7 +206,7 @@ const localStatusText = {
 async function viewAiSetup(lang) {
   setHeader('🤖 Conversație cu AI', `#/${lang.code}`);
   const data = await getCall(lang);
-  const ch = data?.character || { name: 'Giulia', city: 'Roma' };
+  const ch = data?.character || { name: 'Marco', city: 'Roma', gender: 'm' };
   const st = aiSettings();
   const base = lang.tts.slice(0, 2).toLowerCase();
 
@@ -259,7 +262,7 @@ async function viewAiSetup(lang) {
 
       <p class="section-title">4. Scenariul tău</p>
       <textarea class="ai-input scenario" id="topic" rows="6" maxlength="2000" placeholder="Scrie tu, în română, ce vrei să exersezi. De exemplu:
-• Ești chelneriță la o cafenea din Roma, eu comand micul dejun.
+• Ești chelner la o cafenea din Roma, eu comand micul dejun.
 • Sunt la recepția unui hotel și am o problemă cu camera.
 • Vorbim despre familie și hobby-uri; pune-mi multe întrebări.
 • Corectează-mă la fiecare greșeală de gramatică.">${esc(st.scenario)}</textarea>
@@ -297,12 +300,19 @@ async function viewAiSetup(lang) {
         <label class="ai-row check-row"><input type="checkbox" id="check" ${st.check ? 'checked' : ''}> <span>Vreau să văd și să corectez ce a auzit telefonul înainte să trimit</span></label>
       </div>
 
+      <p class="section-title">8. 🚗 Fără să te uiți la ecran</p>
+      <div class="ai-box">
+        <label class="ai-row check-row"><input type="checkbox" id="drive" ${st.drive ? 'checked' : ''}> <span><b>Corecturile și ajutorul mi le spune cu voce</b> (explicația în română, fraza corectă în italiană)</span></label>
+        <label class="ai-row check-row"><input type="checkbox" id="sayRo" ${st.sayRo ? 'checked' : ''}> <span>Spune și traducerea în română după fiecare replică</span></label>
+        <div class="note">Pentru partea în română telefonul are nevoie de vocea română (Setări → Transformare text în vorbire → Google → Instalare date vocale → Română).</div>
+      </div>
+
       <div class="ai-box spent">
         <div>💰 Cheltuit până acum cu AI: <b>${money(getSpent())}</b></div>
         <button class="link-btn" id="resetSpent">pune la zero</button>
       </div>
 
-      <button class="btn primary big-btn" id="callBtn" ${key ? '' : 'disabled'}>📞 Sun-o pe ${esc(ch.name)}</button>
+      <button class="btn primary big-btn" id="callBtn" ${key ? '' : 'disabled'}>📞 ${ch.gender === 'f' ? 'Sun-o' : 'Sună-l'} pe ${esc(ch.name)}</button>
       ${key ? '' : '<p class="footer-note">Pune întâi cheia, la pasul 1.</p>'}
       <p class="footer-note">Sfat: în consola Anthropic, la <b>Limits</b>, pune o limită lunară (de ex. 5 $), ca să nu ai surprize.</p>`;
 
@@ -342,6 +352,10 @@ async function viewAiSetup(lang) {
     wait.onchange = () => { st.wait = Number(wait.value); saveAiSettings(st); };
     const chk = document.getElementById('check');
     chk.onchange = () => { st.check = chk.checked; saveAiSettings(st); };
+    const drv = document.getElementById('drive');
+    drv.onchange = () => { st.drive = drv.checked; saveAiSettings(st); };
+    const sro = document.getElementById('sayRo');
+    sro.onchange = () => { st.sayRo = sro.checked; saveAiSettings(st); };
     const rate = document.getElementById('rate');
     rate.onchange = () => { st.rate = Number(rate.value); saveAiSettings(st); };
     document.getElementById('tryVoice').onclick = () => {
@@ -386,7 +400,7 @@ async function viewAiCall(lang) {
   const back = `#/${lang.code}/apel-ai`;
   if (!key) { go(back); return; }
   const data = await getCall(lang);
-  const ch = data?.character || { name: 'Giulia', city: 'Roma' };
+  const ch = data?.character || { name: 'Marco', city: 'Roma', gender: 'm' };
   const st = aiSettings();
   const model = AI_MODELS[st.model];
   const lvl = AI_LEVELS[st.level];
@@ -399,7 +413,7 @@ async function viewAiCall(lang) {
   let turns = 0;
   let ended = false;
   let paused = false;
-  let busy = false;      // așteptăm AI sau vorbește Giulia
+  let busy = false;      // așteptăm AI sau vorbește personajul
   let rec = null;        // recunoașterea pornită acum
   let nextLang = 'it';   // în ce limbă te ascultă data viitoare
   let silentRounds = 0;
@@ -503,7 +517,7 @@ async function viewAiCall(lang) {
   function showCost() { $('cost').textContent = `💰 ${money(callCost)}`; }
 
   function renderSubs() {
-    // ambele limbi, mereu vizibile, peste imaginea Giuliei
+    // ambele limbi, mereu vizibile, peste imaginea personajului
     $('subs').innerHTML = lastLine.it ? `
       <div class="sub-it">${esc(lastLine.it)}</div>
       ${lastLine.ro ? `<div class="sub-ro">${esc(lastLine.ro)}</div>` : ''}` : '';
@@ -517,15 +531,42 @@ async function viewAiCall(lang) {
     $('roBtn').classList.toggle('on', on);
   }
 
+  // Un text în română cu bucăți italiene între ghilimele: româna cu vocea română, italiana cu cea italiană.
+  const splitMixed = (text) => {
+    const parts = [];
+    const re = /[„“"«]([^”“"»]+)[”“"»]/g;
+    let last = 0; let m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) parts.push({ ro: true, t: text.slice(last, m.index) });
+      parts.push({ ro: false, t: m[1] });
+      last = re.lastIndex;
+    }
+    if (last < text.length) parts.push({ ro: true, t: text.slice(last) });
+    return parts.map((p) => ({ ...p, t: p.t.replace(/^[\s,.;:!?–—-]+/, '').replace(/[:;,–—-]+\s*$/, '').trim() })).filter((p) => /[\p{L}\d]/u.test(p.t));
+  };
+  let talkId = 0;
+  async function speakLine(line, slow = 1) {
+    const my = ++talkId;
+    const r = st.rate * rateMul * slow;
+    mouth.start();
+    if (st.drive && line.tip) {
+      for (const p of splitMixed(line.tip)) {
+        if (my !== talkId || ended) break;
+        await sayAsync(p.t, p.ro ? 'ro-RO' : lang.tts, p.ro ? Math.max(r, 0.95) : r * 0.9);
+      }
+      if (my === talkId && !ended) await new Promise((res) => setTimeout(res, 350));
+    }
+    if (my === talkId && !ended) await sayAsync(line.it, lang.tts, r);
+    if (st.sayRo && line.ro && my === talkId && !ended) await sayAsync(line.ro, 'ro-RO', Math.max(r, 0.95));
+    mouth.stop();
+  }
   async function giuliaSays(line) {
     if (ended) return;
     lastLine = line;
     renderSubs();
     setMood(null);
     status.textContent = '';
-    mouth.start();
-    await sayAsync(line.it, lang.tts, st.rate * rateMul);
-    mouth.stop();
+    await speakLine(line);
   }
 
   /* --- ascultarea automată ---
@@ -671,7 +712,7 @@ async function viewAiCall(lang) {
       you.textContent = `${tag === 'RO' ? '🇷🇴' : '🗣️'} ${text}`;
     }
     setMood('happy');
-    status.textContent = '💭 Giulia se gândește…';
+    status.textContent = `💭 ${ch.name} se gândește…`;
     let resp = null;
     for (let attempt = 0; attempt < 3 && !resp; attempt++) {
       try {
@@ -720,7 +761,7 @@ async function viewAiCall(lang) {
   }
 
   async function startConversation() {
-    // Primul mesaj: o indicație ca Giulia să înceapă ea.
+    // Primul mesaj: o indicație ca personajul să înceapă.
     messages.push({ role: 'user', content: '[SCRIS] (Apelul tocmai a început. Salută-mă și începe conversația despre subiect.)' });
     busy = true;
     status.textContent = '💭 …';
@@ -827,15 +868,14 @@ async function viewAiCall(lang) {
     if (!lastLine.it || busy) return;
     stopRec();
     busy = true;
-    mouth.start();
-    await sayAsync(lastLine.it, lang.tts, st.rate * rateMul * 0.8);
-    mouth.stop();
+    await speakLine(lastLine, 0.8);
     busy = false;
     listenNow();
   };
   // Atingi fața ca s-o întrerupi și să vorbești tu.
   face.onclick = () => {
     if (!mouth || !face.classList.contains('talking')) return;
+    talkId++;
     speechSynthesis.cancel();
   };
   $('typeBtn').onclick = () => {

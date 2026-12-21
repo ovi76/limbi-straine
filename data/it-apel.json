@@ -1,8 +1,9 @@
 {
   "character": {
-    "name": "Giulia",
+    "name": "Marco",
+    "gender": "m",
     "city": "Roma",
-    "about": "Giulia e din Roma. Vorbește cu tine ca la telefon, pe teme diferite. Dacă te blochezi, apasă 🇷🇴 Ajutor și spune-i în română ce vrei."
+    "about": "Marco e din Roma. Vorbește cu tine ca la telefon, pe teme diferite. Dacă te blochezi, apasă 🇷🇴 Ajutor și spune-i în română ce vrei."
   },
   "praise": [
     { "it": "Bene!", "ro": "Bine!" },
@@ -35,11 +36,11 @@
       "id": "prezentare",
       "name": "Să ne cunoaștem",
       "icon": "👋",
-      "scene": "Giulia vrea să te cunoască: cum te cheamă, de unde ești, câți ani ai.",
+      "scene": "Marco vrea să te cunoască: cum te cheamă, de unde ești, câți ani ai.",
       "steps": [
         {
-          "say": "Ciao! Sono Giulia. Come ti chiami?",
-          "ro": "Salut! Sunt Giulia. Cum te cheamă?",
+          "say": "Ciao! Sono Marco. Come ti chiami?",
+          "ro": "Salut! Sunt Marco. Cum te cheamă?",
           "any": true,
           "anyCapture": "name",
           "replies": [
@@ -123,7 +124,7 @@
       "id": "cafenea",
       "name": "La cafenea",
       "icon": "☕",
-      "scene": "Giulia e barista la „Bar Roma”. Comanzi ceva de băut și plătești.",
+      "scene": "Marco e barman la „Bar Roma”. Comanzi ceva de băut și plătești.",
       "steps": [
         {
           "say": "Buongiorno! Benvenuto al Bar Roma. Cosa prendi?",
@@ -200,7 +201,7 @@
       "id": "haine",
       "name": "La magazinul de haine",
       "icon": "👕",
-      "scene": "Giulia lucrează într-un magazin de haine. Cumperi un tricou: culoare, mărime, preț.",
+      "scene": "Marco lucrează într-un magazin de haine. Cumperi un tricou: culoare, mărime, preț.",
       "steps": [
         {
           "say": "Buongiorno! Posso aiutarti?",
@@ -283,7 +284,7 @@
       "id": "drum",
       "name": "Pe stradă: cer drumul",
       "icon": "🗺️",
-      "scene": "Ești în Roma și te-ai rătăcit. Giulia e o trecătoare care te ajută să găsești drumul.",
+      "scene": "Ești în Roma și te-ai rătăcit. Marco e un trecător care te ajută să găsești drumul.",
       "steps": [
         {
           "say": "Ciao! Hai bisogno di aiuto?",
@@ -345,7 +346,7 @@
       "id": "piata",
       "name": "La piață (numere, prețuri)",
       "icon": "🍅",
-      "scene": "Giulia vinde fructe și legume la piață. Ceri ce vrei, câte vrei și plătești.",
+      "scene": "Marco vinde fructe și legume la piață. Ceri ce vrei, câte vrei și plătești.",
       "steps": [
         {
           "say": "Buongiorno! Frutta fresca! Cosa ti do?",

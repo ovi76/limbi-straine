@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================================
-   Apel video cu un personaj (Giulia).
+   Apel video cu un personaj (Marco).
    Dialogurile sunt gata scrise în data/<limba>-apel.json (câmpul "call" din
    data/languages.json). Nu folosește AI: personajul înțelege răspunsurile
    prevăzute în dialog (cuvinte-cheie), iar ghidul în română caută printre ele
@@ -13,7 +13,7 @@
    ========================================================================= */
 
 const LEVELS = {
-  usor: { name: 'Ușor', icon: '🟢', rank: 0, rate: 0.72, desc: 'Giulia vorbește rar. Vezi tot ce spune, în italiană și în română, plus variante de răspuns.' },
+  usor: { name: 'Ușor', icon: '🟢', rank: 0, rate: 0.72, desc: 'Vorbește rar. Vezi tot ce spune, în italiană și în română, plus variante de răspuns.' },
   mediu: { name: 'Mediu', icon: '🟡', rank: 1, rate: 0.9, desc: 'Vorbește normal și pune mai multe întrebări. Vezi textul în italiană; traducerea și variantele apar doar când le ceri.' },
   greu: { name: 'Greu', icon: '🔴', rank: 2, rate: 1.02, desc: 'Ca un apel adevărat: fără text pe ecran și cele mai multe întrebări. Ajutorul în română e tot acolo.' }
 };
@@ -89,7 +89,7 @@ let avatarCount = 0;
 function avatarSVG() {
   const n = ++avatarCount;
   return `
-<svg class="avatar" viewBox="0 0 300 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Giulia">
+<svg class="avatar" viewBox="0 0 300 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Personajul">
   <defs>
     <linearGradient id="wall${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7dcbc"/><stop offset="1" stop-color="#e8b88e"/></linearGradient>
     <linearGradient id="sky${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#dff2ff"/></linearGradient>
@@ -106,22 +106,20 @@ function avatarSVG() {
     <ellipse cx="36" cy="226" rx="9" ry="28" fill="#4aa366"/>
   </g>
   <g class="body">
-    <path d="M38 360 C48 286 98 262 150 262 C202 262 252 286 262 360Z" fill="#2f8f6a"/>
-    <path d="M124 262 L150 300 L176 262Z" fill="#f0c19b"/>
-    <path d="M120 262 L150 304 L180 262" fill="none" stroke="#267556" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M30 360 C40 282 94 258 150 258 C206 258 260 282 270 360Z" fill="#2d5f8f"/>
+    <path d="M122 260 L150 298 L178 260Z" fill="#e2a97f"/>
+    <path d="M116 258 L150 300 L184 258 L170 252 L150 280 L130 252Z" fill="#f4f6f8"/>
   </g>
   <g class="head">
     <rect x="131" y="206" width="38" height="64" rx="16" fill="#eab48b"/>
-    <path d="M66 150 C58 232 78 272 104 278 L196 278 C222 272 242 232 234 150Z" fill="#3b2416"/>
-    <ellipse cx="150" cy="140" rx="88" ry="98" fill="#3b2416"/>
-    <ellipse cx="87" cy="160" rx="10" ry="16" fill="#efbf98"/>
-    <ellipse cx="213" cy="160" rx="10" ry="16" fill="#efbf98"/>
-    <circle cx="86" cy="183" r="5" fill="#f2c14e"/>
-    <circle cx="214" cy="183" r="5" fill="#f2c14e"/>
-    <ellipse cx="150" cy="156" rx="63" ry="75" fill="#f3c9a1"/>
-    <path d="M86 138 C86 84 126 64 160 68 C202 72 220 106 214 140 C200 116 178 102 156 104 C150 116 128 124 104 124 C96 128 90 132 86 138Z" fill="#3b2416"/>
-    <path class="brow brow-l" d="M110 124 Q124 115 139 121" fill="none" stroke="#3b2416" stroke-width="4.5" stroke-linecap="round"/>
-    <path class="brow brow-r" d="M161 121 Q176 115 190 124" fill="none" stroke="#3b2416" stroke-width="4.5" stroke-linecap="round"/>
+    <ellipse cx="87" cy="158" rx="10" ry="16" fill="#e8b58e"/>
+    <ellipse cx="213" cy="158" rx="10" ry="16" fill="#e8b58e"/>
+    <path d="M87 150 C87 220 112 240 150 240 C188 240 213 220 213 150 C213 104 186 82 150 82 C114 82 87 104 87 150Z" fill="#f0c49c"/>
+    <path d="M92 168 C96 214 120 238 150 238 C180 238 204 214 208 168 C202 198 186 210 170 208 Q150 222 130 208 C114 210 98 198 92 168Z" fill="#3b2416" opacity=".22"/>
+    <path d="M86 142 C80 92 110 62 152 62 C194 62 222 92 214 142 C210 122 204 108 196 102 C176 92 132 90 110 100 C98 108 90 122 86 142Z" fill="#2a1a10"/>
+    <path d="M86 142 L88 160 L94 158 L94 132Z M214 142 L212 160 L206 158 L206 132Z" fill="#2a1a10"/>
+    <path class="brow brow-l" d="M108 124 Q124 116 140 122" fill="none" stroke="#2a1a10" stroke-width="6.5" stroke-linecap="round"/>
+    <path class="brow brow-r" d="M160 122 Q176 116 192 124" fill="none" stroke="#2a1a10" stroke-width="6.5" stroke-linecap="round"/>
     <g class="eye">
       <ellipse cx="126" cy="147" rx="11.5" ry="12.5" fill="#fff"/>
       <g class="iris"><circle cx="127" cy="148" r="7.5" fill="#5a3520"/><circle cx="127" cy="148" r="3.4" fill="#1d120b"/><circle cx="130" cy="145" r="2.3" fill="#fff"/></g>
@@ -133,9 +131,10 @@ function avatarSVG() {
       <path d="M161 141 Q174 131 187 141" fill="none" stroke="#2a1a10" stroke-width="2.5" stroke-linecap="round"/>
     </g>
     <path d="M150 154 Q145 170 152 174" fill="none" stroke="#d29873" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="112" cy="178" r="11" fill="#f07f7f" opacity=".3"/>
-    <circle cx="188" cy="178" r="11" fill="#f07f7f" opacity=".3"/>
-    <path class="mouth-closed" d="M132 192 Q150 207 168 192" fill="none" stroke="#b0413e" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="112" cy="178" r="11" fill="#e07a6a" opacity=".12"/>
+    <circle cx="188" cy="178" r="11" fill="#e07a6a" opacity=".12"/>
+    <path d="M128 186 Q150 176 172 186 Q160 183 150 185 Q140 183 128 186Z" fill="#2a1a10" opacity=".8"/>
+    <path class="mouth-closed" d="M134 195 Q150 206 166 195" fill="none" stroke="#9b3b33" stroke-width="4.5" stroke-linecap="round"/>
     <g class="mouth-open">
       <path d="M133 190 Q150 192 167 190 Q162 214 150 214 Q138 214 133 190Z" fill="#7a1f2b"/>
       <rect x="138" y="190" width="24" height="5" rx="2" fill="#fff"/>
@@ -212,7 +211,7 @@ function captureAfter(text, reply) {
 /* ---------- ghidul în română ---------- */
 const RO_STOP = new Set(('vreau vrea vrei as sa ii il ei lui le ca de la in cu si eu tu el ea ma te se mi imi iti ti un o niste ce cum ' +
   'cand unde e este sunt esti am ai are pe din pentru care asta acest aceasta acum doar foarte spun zic spune zice raspund raspunde ' +
-  'raspunsul giulia giuliei ei intreb intrebe intreaba lu dar deci adica ar fi fie al ale a').split(' '));
+  'raspunsul marco lui giulia giuliei ei intreb intrebe intreaba lu dar deci adica ar fi fie al ale a').split(' '));
 const roWords = (text) => normalize(text).split(' ').filter((w) => w.length > 1 && !RO_STOP.has(w));
 const stem = (w) => w.slice(0, 5);
 

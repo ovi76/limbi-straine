@@ -25,7 +25,7 @@ Pronunția folosește vocea telefonului. Dacă nu se aude italiana: Setări → 
     - *Spune-l în italiană* – vezi doar traducerea în română și îți amintești singur cuvântul
     - Merge în Google Chrome, cere voie la microfon prima dată și are nevoie de internet
 
-- **📹 Apel video cu Giulia** – un personaj animat care te sună și vorbește cu tine pe o temă (Să ne cunoaștem, La cafenea, La magazinul de haine, Pe stradă, La piață):
+- **📹 Apel video cu Marco** – un personaj animat care te sună și vorbește cu tine pe o temă (Să ne cunoaștem, La cafenea, La magazinul de haine, Pe stradă, La piață):
   - 3 niveluri: **Ușor** (vorbește rar, vezi textul + traducerea + variante de răspuns), **Mediu** (viteză normală, mai multe întrebări, traducerea la cerere), **Greu** (fără text, cele mai multe întrebări)
   - Răspunzi cu vocea (🎤) sau scris (⌨️). Poți spune oricând „Puoi ripetere?” sau „Più piano” și repetă mai rar
   - **🇷🇴 Ajutor**: îi spui în română ce vrei să răspunzi, iar ghidul îți arată și îți citește fraza în italiană
@@ -85,13 +85,13 @@ Aplicație web (PWA) fără dependențe: `index.html`, `styles.css`, `app.js`, `
 
 ## 🤖 Conversație liberă cu AI (opțional)
 
-Giulia vorbește liber cu tine, prin Claude (Anthropic). Ai nevoie de o cheie API proprie:
+Marco vorbește liber cu tine, prin Claude (Anthropic). Ai nevoie de o cheie API proprie:
 1. Pe **platform.claude.com** → *API keys* → creezi o cheie (și, la *Limits*, o limită lunară, ex. 5 $).
 2. În aplicație: Italiană → **Conversație liberă cu AI** → lipești cheia la pasul 1.
 
 - Cheia rămâne **doar pe telefonul tău** (în memoria browserului) și pleacă doar spre `api.anthropic.com`. Nu se pune niciodată în cod: depozitul e public.
 - Alegi modelul (Haiku 5.5 e cel mai ieftin), nivelul, subiectul și vocea.
-- Fără buton de înregistrare: după ce Giulia termină, aplicația te ascultă singură; când taci, trimite.
-- **🇷🇴 Întreb în RO**: următoarea frază o spui în română; Giulia îți arată cum se spune în italiană.
+- Fără buton de înregistrare: după ce Marco termină, aplicația te ascultă singură; când taci, trimite.
+- **🇷🇴 Întreb în RO**: următoarea frază o spui în română; Marco îți arată cum se spune în italiană.
 - Costul apelului apare în timp real, sus în dreapta; totalul, în setări.
 - Vocea Giuliei și ascultarea le face telefonul. La AI pleacă doar textul. Pe unele telefoane, Chrome trimite sunetul la Google pentru transcriere, dacă nu are pachetul de limbă descărcat local (setările îți arată care e situația).

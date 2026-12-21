@@ -164,7 +164,7 @@ async function viewCategories(lang) {
     ${lang.call ? `
       <a class="call-banner" href="#/${lang.code}/apel">
         <span class="call-banner-icon">📹</span>
-        <span><b>Apel video cu Giulia</b><br><small>Dialoguri pregătite · gratuit · 3 niveluri</small></span>
+        <span><b>Apel video cu Marco</b><br><small>Dialoguri pregătite · gratuit · 3 niveluri</small></span>
       </a>
       <a class="call-banner ai-banner" href="#/${lang.code}/apel-ai">
         <span class="call-banner-icon">🤖</span>

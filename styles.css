@@ -382,3 +382,28 @@ main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe
 textarea.ai-input.scenario { width: 100%; resize: vertical; font: inherit; line-height: 1.4; min-height: 130px; }
 .saved-sc { display: inline-flex; align-items: center; gap: 2px; }
 .chip-x { border: 0; background: transparent; font-size: .9rem; opacity: .55; padding: 4px; }
+
+/* Telefon culcat (de ex. în suportul din mașină): imaginea în stânga, subtitrările peste ea, butoanele în dreapta */
+@media (orientation: landscape) and (max-height: 600px) {
+  .call {
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .call-top { grid-column: 2; grid-row: 1; padding: 8px 12px 4px; }
+  .call-stage { grid-column: 1; grid-row: 1 / span 2; padding: 8px; }
+  .avatar-wrap { max-width: none; border-radius: 18px; }
+  .ring, .call-ui { grid-column: 2; grid-row: 2; max-height: none; min-height: 0; overflow-y: auto; }
+  .ring { display: flex; flex-direction: column; justify-content: center; padding: 8px 12px; }
+  .ring-scene { margin-bottom: 10px; }
+  .call-ui { padding: 4px 12px 8px; justify-content: flex-end; }
+  .subs.subs-over { max-width: none; max-height: 55%; }
+  .subs-over .sub-it { font-size: 1.45rem; }
+  .subs-over .sub-ro { font-size: 1.15rem; }
+  .pip { width: 72px; height: 96px; }
+  .ctl span { width: 44px; height: 44px; }
+  .mic-ctl { width: 66px; height: 66px; }
+}
+/* restul aplicației, culcat: folosește lățimea, dar fără rânduri prea lungi */
+@media (orientation: landscape) and (max-height: 600px) {
+  .topbar { padding-top: 6px; padding-bottom: 6px; }
+}
